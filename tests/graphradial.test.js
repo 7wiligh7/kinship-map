@@ -405,6 +405,21 @@ ok(!edgeBetween('descent', 'g', 'ah'), '6公→姑丈 姻亲不画父子线（�
 ok(edgeBetween('spouse', 'u', 'w1') && edgeBetween('spouse', 'a', 'ah'),
     '两条婚线保留（叔爹—4妈、姑妈—姑丈）');
 ok(!edgeBetween('spouse', 'u', 'a'), '叔爹+姑妈同为父辈血亲（兄妹），不自动配夫妻');
+
+// 标准姻亲词（词表「姻亲」组）不挂父子线：岳父/公公不是血亲
+['岳父', '公公'].forEach(function (nm) {
+    var ps = [
+        { id: 'me', name: '我', gender: 'm', age: null, titles: [], placeId: null },
+        { id: 'g', name: '6公', gender: 'm', age: null, titles: [], placeId: 'pStd' },
+        { id: 'x', name: nm, gender: 'm', age: null, titles: [], placeId: 'pStd' }
+    ];
+    var gg = radialPlaced(ps, [], 'me');
+    var ga = nodeOfG(gg, 'g'), gx = nodeOfG(gg, 'x');
+    ok(!gg.edges.some(function (e) {
+        return e.kind === 'descent' && ga && gx &&
+            Math.abs(e.x1 - ga.x) < 1 && Math.abs(e.x2 - gx.x) < 1;
+    }), nm + ' 属词表姻亲组，不画父子线');
+});
 // 同辈同环：同为最高辈的 15公/三婆 半径相同
 ok(a1 && c1 && Math.abs(a1.r - c1.r) < 1, '同辈（15公/三婆）应在同一环（半径相同）');
 // 不同地点分占不同扇区：三叔(b) 与 15公(a) 角度差明显

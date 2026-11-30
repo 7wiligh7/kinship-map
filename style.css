@@ -618,12 +618,6 @@ button:focus-visible, [role="button"]:focus-visible {
     vertical-align: middle;
 }
 
-.kin-badge.inexact {
-    background: #f0f0f0;
-    color: #666;
-    font-weight: 400;
-}
-
 .info-card-titles { font-size: 13px; color: #666; margin-bottom: 8px; }
 /* 本土俗称：正名（高祖父）之外的民间叫法（又叫 老太爷 · 祖爷爷 · 太爷爷） */
 .info-card-alias {
@@ -949,16 +943,6 @@ button:focus-visible, [role="button"]:focus-visible {
 }
 
 .g-node.root .g-node-name { font-size: 14px; }
-
-.g-node-title {
-    fill: #f6e05e;
-    font-size: 10px;
-    text-anchor: middle;
-    paint-order: stroke;
-    stroke: #1a1a2e;
-    stroke-width: 3px;
-    stroke-linejoin: round;
-}
 
 /* 图例与缩放按钮：浮在右下/左下，不挡拖动 */
 .graph-legend {

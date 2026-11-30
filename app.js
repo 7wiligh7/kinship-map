@@ -490,10 +490,6 @@ function enterWorkspace(id) {
 
 /* ===== data layer (v1/v2/v3 normalize) ===== */
 
-function newId() {
-    return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-}
-
 function newRegionId() {
     return 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
@@ -517,13 +513,6 @@ function synthRegion(persons) {
         poly = boxAround([CONFIG.CENTER], 0.01);
     }
     return { id: newRegionId(), name: '默认区域', polygon: poly };
-}
-
-function normAge(v) {
-    if (v === null || v === undefined || v === '' || v === true || v === false) return null;
-    var n = typeof v === 'number' ? v : Number(String(v).trim());
-    if (!isFinite(n) || n < 0 || n > 150) return null;
-    return Math.floor(n);
 }
 
 function normalizeData(d) {
@@ -2348,7 +2337,7 @@ function collectPlaceTitles() {
         return {
             name: name,
             gender: row.querySelector('.pt-gender').value || '',
-            age: normAge(row.querySelector('.pt-age').value)
+            age: Places.normAge(row.querySelector('.pt-age').value)
         };
     }).filter(Boolean);
 }

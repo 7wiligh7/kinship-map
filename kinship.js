@@ -1139,6 +1139,27 @@
   // 去掉排行前缀后的称谓（"23公" → "公"）
   function baseTitle(name) { return splitRank(name).base; }
 
+  // 血亲判定（供关系图布局用）：先查词表「姻亲」组（含俗称归一），
+  // 再按本项目父系称谓约定补几个常见姻亲词。布局层不再自己维护一套词表，
+  // 避免「岳父/公公」这类标准姻亲被当成血亲挂父子线。
+  function isBlood(name) {
+    var raw = baseTitle(name);
+    var canon = canonicalTitle(raw);
+    if (typeGroup[canon] === '姻亲') return false;
+    // 对「称呼原词」和「归一正名」都判一遍：如 妈→母亲、爹→父亲，
+    // 只看归一后的词会漏掉「妈/娘」这类嫁入称谓的关键字。
+    var forms = [raw, canon];
+    for (var i = 0; i < forms.length; i++) {
+      var b = forms[i];
+      if (/(姑丈|姑父|姨父|妹夫|姐夫)/.test(b)) return false; // 娶进来的男性姻亲
+      if (/姑/.test(b)) return true;              // 姑妈/姑：血亲女
+      if (/^(公|婆)$/.test(b)) return true;       // 祖辈
+      if (/(爹|叔|伯)/.test(b)) return true;      // 父辈男
+      if (/(妈|娘|婶)/.test(b)) return false;     // 嫁进来的父辈女（姻亲）
+    }
+    return true;                                // 认不出默认血亲，避免误伤
+  }
+
   // 称谓匹配强度：3=完全一致 2=俗称一致 1=前后缀近似（"公"≈"阿公"）
   // 0.5=尾字近似（"秀姑"≈"姑姑"） 0=不匹配
   function matchStrength(label, target) {
@@ -1368,6 +1389,7 @@
     titleDelta: titleDelta,
     genFromName: genFromName,
     baseTitle: baseTitle,
+    isBlood: isBlood,
     matchStrength: matchStrength,
     buildRelations: buildRelations,
     attachSamePlaceGenerations: attachSamePlaceGenerations
