@@ -51,4 +51,12 @@ while ((m = srcRe.exec(html))) {
     ok(fs.existsSync(path.join(root, m[1])), '脚本不存在: ' + m[1]);
 }
 
+// 5) 关系表单选人：默认只当前地点的人，另有跨地点入口可追加其它地点
+ok(/id="relCrossPlace"/.test(html) && /data-act="toggleRelCross"/.test(html),
+    '关系表单应有跨地点选人入口');
+ok(/function relPersonOptions\(/.test(appSrc) && /relFormExtraPlaces/.test(appSrc),
+    '关系选人应按地点过滤，并支持追加外部地点');
+ok(/addAt\(relFormPlaceId\)/.test(appSrc),
+    '关系选人默认只取当前地点的人物');
+
 console.log('pass=' + pass + ' fail=' + fail);

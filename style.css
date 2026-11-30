@@ -335,6 +335,10 @@ button:focus-visible, [role="button"]:focus-visible {
 .btn-confirm { background: #4caf50; color: white; }
 .btn-confirm:hover { background: #43a047; }
 
+.btn-cross-place { background: #e3f2fd; color: #1565c0; }
+.btn-cross-place:hover { background: #d4e9fb; }
+#relCrossPlace { min-width: 0; }
+
 .title-row {
     display: flex;
     gap: 8px;

@@ -2764,6 +2764,60 @@ function deleteRelation(idx) {
     if (state.selectedId) openPlaceCard(state.selectedId);
 }
 
+// 关系表单的选人范围：默认只列当前地点的人；用户点「跨地点关系」后
+// 可以把别的地点追加进来，追加的人会在标签后标出地点名以便区分。
+var relFormPlaceId = null;
+var relFormExtraPlaces = [];
+
+function relPersonOptions() {
+    if (!state.data) return '';
+    var ids = [];
+    function addAt(pid) {
+        Places.peopleAt(state.data, pid).forEach(function (p) {
+            if (ids.indexOf(p.id) < 0) ids.push(p.id);
+        });
+    }
+    if (relFormPlaceId) addAt(relFormPlaceId);
+    relFormExtraPlaces.forEach(addAt);
+    // 极端情况（当前地点没条目且没追加地点）：退回全部人物，保证表单仍可用
+    if (!ids.length) {
+        state.data.persons.forEach(function (p) { if (ids.indexOf(p.id) < 0) ids.push(p.id); });
+    }
+    return ids.map(function (id) {
+        var p = findPerson(id);
+        var label = Places.personLabel(state.data, id);
+        if (p && p.placeId && p.placeId !== relFormPlaceId) {
+            var pl = Places.findPlace(state.data, p.placeId);
+            if (pl) label += '（' + pl.name + '）';
+        }
+        return '<option value="' + esc(id) + '">' + esc(label) + '</option>';
+    }).join('');
+}
+
+function refreshRelCrossOptions() {
+    var sel = document.getElementById('relCrossPlace');
+    if (!sel || !state.data) return;
+    var places = (state.data.places || []).filter(function (pl) {
+        return pl.id !== relFormPlaceId && relFormExtraPlaces.indexOf(pl.id) < 0;
+    });
+    sel.innerHTML = '<option value="">选择地点…</option>' + places.map(function (pl) {
+        return '<option value="' + esc(pl.id) + '">' + esc(pl.name) + '</option>';
+    }).join('');
+    sel.value = '';
+    sel.style.display = 'none';
+}
+
+function refreshRelPersonSelects() {
+    var fromSel = document.getElementById('relFrom');
+    var toSel = document.getElementById('relTo');
+    var fv = fromSel.value, tv = toSel.value;
+    var opts = relPersonOptions();
+    fromSel.innerHTML = opts;
+    toSel.innerHTML = opts;
+    if (fv) fromSel.value = fv;
+    if (tv) toSel.value = tv;
+}
+
 // fromId：从关系图点人物进来时，预填「关系主体」为这个人
 function showRelForm(idx, fromId) {
     closePlaceModal(); // 两个独立窗口互斥
@@ -2775,13 +2829,22 @@ function showRelForm(idx, fromId) {
     var fromSel = document.getElementById('relFrom');
     var toSel = document.getElementById('relTo');
     var typeSel = document.getElementById('relType');
-    // 关系可以跨地点：下拉列出全部人物，并标出各自所在地点
-    var opts = state.data.persons.map(function (p) {
-        return '<option value="' + esc(p.id) + '">' + esc(Places.personLabel(state.data, p.id)) + '</option>';
-    }).join('');
+    // 选人默认只列当前地点的人；编辑旧关系时把两端的异地自动加入，保证能预填
+    relFormPlaceId = placeId;
+    relFormExtraPlaces = [];
+    if (editing) {
+        [state.data.relations[idx].from, state.data.relations[idx].to].forEach(function (id) {
+            var p = findPerson(id);
+            if (p && p.placeId && p.placeId !== relFormPlaceId && relFormExtraPlaces.indexOf(p.placeId) < 0) {
+                relFormExtraPlaces.push(p.placeId);
+            }
+        });
+    }
+    var opts = relPersonOptions();
     fromSel.innerHTML = opts;
     toSel.innerHTML = opts;
-    // 编辑：预填这条关系的两端与类型；新增：优先用当前地点里的两个人物
+    refreshRelCrossOptions();
+    // 编辑：预填这条关系的两端；新增：主体默认当前地点第一个人，客体选同地点另一个人
     if (editing) {
         fromSel.value = state.data.relations[idx].from;
         toSel.value = state.data.relations[idx].to;
@@ -2793,16 +2856,23 @@ function showRelForm(idx, fromId) {
             var peer = null;
             here.forEach(function (p) { if (!peer && p.id !== focus.id) peer = p; });
             if (!peer) {
-                state.data.persons.forEach(function (p) { if (!peer && p.id !== focus.id) peer = p; });
+                for (var oi = 0; oi < fromSel.options.length; oi++) {
+                    var op = fromSel.options[oi];
+                    if (op.value && op.value !== focus.id) { peer = { id: op.value }; break; }
+                }
             }
             if (peer) toSel.value = peer.id;
         } else {
             if (here.length) fromSel.value = here[0].id;
+            else if (fromSel.options.length) fromSel.value = fromSel.options[0].value;
             var other = null;
             if (here.length > 1) {
                 other = here[1];
             } else {
-                state.data.persons.forEach(function (p) { if (!other && p.id !== fromSel.value) other = p; });
+                for (var oj = 0; oj < toSel.options.length; oj++) {
+                    var op2 = toSel.options[oj];
+                    if (op2.value && op2.value !== fromSel.value) { other = { id: op2.value }; break; }
+                }
             }
             if (other) toSel.value = other.id;
         }
@@ -3580,6 +3650,14 @@ var ACTIONS = {
     showStartup: showStartup,
     closeInfoCard: closeInfoCard,
     showRelForm: function () { showRelForm(null); },
+    toggleRelCross: function () {
+        var sel = document.getElementById('relCrossPlace');
+        if (!sel) return;
+        var show = sel.style.display === 'none';
+        if (show) refreshRelCrossOptions();
+        sel.style.display = show ? '' : 'none';
+        if (show) sel.focus();
+    },
     hideRelForm: hideRelForm,
     saveRelation: saveRelation,
     editRelation: function (el) { editRelation(Number(el.dataset.i)); },
@@ -3659,5 +3737,13 @@ document.getElementById('placeInput').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') searchPlaces();
 });
 document.getElementById('importFile').addEventListener('change', function () { handleImport(this); });
+// 跨地点选人：选中地点后把该地点的人追加进两端下拉，并收起地点选择
+document.getElementById('relCrossPlace').addEventListener('change', function () {
+    var pid = this.value;
+    if (!pid) return;
+    if (relFormExtraPlaces.indexOf(pid) < 0) relFormExtraPlaces.push(pid);
+    refreshRelPersonSelects();
+    refreshRelCrossOptions();
+});
 
 document.addEventListener('DOMContentLoaded', boot);
