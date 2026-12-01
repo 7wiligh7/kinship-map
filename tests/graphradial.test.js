@@ -420,6 +420,19 @@ ok(!edgeBetween('spouse', 'u', 'a'), '叔爹+姑妈同为父辈血亲（兄妹�
             Math.abs(e.x1 - ga.x) < 1 && Math.abs(e.x2 - gx.x) < 1;
     }), nm + ' 属词表姻亲组，不画父子线');
 });
+
+// 父子线两端必须都是血亲：姻亲长辈也不画父子线
+var ieP = [
+    { id: 'me', name: '我', gender: 'm', age: null, titles: [], placeId: null },
+    { id: 'f', name: '岳父', gender: 'm', age: null, titles: [], placeId: 'pIE' },
+    { id: 's', name: '儿子', gender: 'm', age: null, titles: [], placeId: 'pIE' }
+];
+var ieG = radialPlaced(ieP, [], 'me');
+var ieF = nodeOfG(ieG, 'f'), ieS = nodeOfG(ieG, 's');
+ok(!ieG.edges.some(function (e) {
+    return e.kind === 'descent' && ieF && ieS &&
+        Math.abs(e.x1 - ieF.x) < 1 && Math.abs(e.x2 - ieS.x) < 1;
+}), '姻亲长辈（岳父）不画父子线');
 // 同辈同环：同为最高辈的 15公/三婆 半径相同
 ok(a1 && c1 && Math.abs(a1.r - c1.r) < 1, '同辈（15公/三婆）应在同一环（半径相同）');
 // 不同地点分占不同扇区：三叔(b) 与 15公(a) 角度差明显

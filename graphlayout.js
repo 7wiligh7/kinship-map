@@ -705,7 +705,7 @@ var GraphLayout = (function () {
                     // 父子线只连血亲：姻亲（嫁进来的妈/娘/婶、娶进来的姑丈等）
                     // 通过婚线进入家族，不挂到长辈下面当子女。
                     // 但仍放进 pTreeChildren 参与角度分配（配偶摆位会把他/她挪到配偶旁）。
-                    if (info[id].blood) placeTreeParent[id] = cand;
+                    if (info[id].blood && info[cand].blood) placeTreeParent[id] = cand;
                     (pTreeChildren[cand] = pTreeChildren[cand] || []).push(id);
                     attached[id] = true;
                 });

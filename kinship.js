@@ -1326,6 +1326,9 @@
       var people = [];
       persons.forEach(function (p) {
         if (!p || !p.id || p.id === rootId || p.placeId !== pid) return;
+        // 姻亲不进血亲父子链：嫁进来的妈/娘/婶、娶进来的姑丈等
+        // 通过配偶边接入家族，不能被写成某人的「儿子/女儿」。
+        if (!isBlood(p.name)) return;
         var gen = guessGen(p); // 每人只算一次（原来 filter+map 各算一遍）
         if (gen == null) return;
         people.push({ id: p.id, gender: p.gender, gen: gen });
