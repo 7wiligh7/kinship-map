@@ -1151,7 +1151,7 @@
     var forms = [raw, canon];
     for (var i = 0; i < forms.length; i++) {
       var b = forms[i];
-      if (/(姑丈|姑父|姨父|妹夫|姐夫)/.test(b)) return false; // 娶进来的男性姻亲
+      if (/(妻子|丈夫|配偶|姑丈|姑父|姨父|妹夫|姐夫)/.test(b)) return false; // 配偶及娶进来的男性姻亲
       if (/姑/.test(b)) return true;              // 姑妈/姑：血亲女
       if (/^(公|婆)$/.test(b)) return true;       // 祖辈
       if (/(爹|叔|伯)/.test(b)) return true;      // 父辈男

@@ -514,6 +514,19 @@ ok(!gAdds.some(function (r) { return r.from === 'low' && (r.to === 'gg' || r.to 
 ok(!gAdds.some(function (r) {
     return r.to === 'inlaw' && /^(父亲|母亲|祖父|祖母|曾祖父|曾祖母)$/.test(r.type);
 }), '8娘是姻亲，补齐关系网不把它写成血亲子女');
+
+// 配偶（妻子/丈夫）与岳父/公公同属姻亲，不能补成任何人的血亲子女
+['妻子', '丈夫', '岳父', '公公'].forEach(function (nm) {
+    var spouseP = [
+        { id: 'me', name: '我', gender: 'm', placeId: null },
+        { id: 'gg', name: '6公', gender: 'm', placeId: 'pS' },
+        { id: 'x', name: nm, gender: 'f', placeId: 'pS' }
+    ];
+    ok(!K.isBlood(nm), nm + ' 属姻亲（isBlood=false）');
+    ok(!K.buildRelations(spouseP, [], 'me').some(function (r) {
+        return r.to === 'x' && /^(父亲|母亲|祖父|祖母|曾祖父|曾祖母)$/.test(r.type);
+    }), nm + ' 不被写成血亲子女');
+});
 var again = K.buildRelations(bp, br, 'me');
 eq(again.length, 0, '再次调用没有可补的（幂等）');
 
