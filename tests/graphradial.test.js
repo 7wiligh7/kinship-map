@@ -433,6 +433,31 @@ ok(!ieG.edges.some(function (e) {
     return e.kind === 'descent' && ieF && ieS &&
         Math.abs(e.x1 - ieF.x) < 1 && Math.abs(e.x2 - ieS.x) < 1;
 }), '姻亲长辈（岳父）不画父子线');
+
+// 自动配偶的通用规则：同 gen 且双方血亲不配（不绑定 gen===-1），未连通也不乱配
+var unkP = [
+    { id: 'me', name: '我', gender: 'm', age: null, titles: [], placeId: null },
+    { id: 'u1', name: '张三', gender: 'm', age: null, titles: [], placeId: 'pU' },
+    { id: 'u2', name: '李四', gender: 'f', age: null, titles: [], placeId: 'pU' }
+];
+var unkG = radialPlaced(unkP, [], 'me');
+ok(!unkG.edges.some(function (e) { return e.kind === 'spouse'; }),
+    '未连通（gen 未知）的一男一女不自动配夫妻');
+
+// 数据里已有配偶的人不参与推断，避免画出重婚线
+var dupP = [
+    { id: 'me', name: '我', gender: 'm', age: null, titles: [], placeId: null },
+    { id: 'u', name: '叔爹', gender: 'm', age: null, titles: [], placeId: 'pD2' },
+    { id: 'h', name: '姑丈', gender: 'm', age: null, titles: [], placeId: 'pD2' },
+    { id: 'a', name: '姑妈', gender: 'f', age: null, titles: [], placeId: 'pD2' },
+    { id: 'w', name: '妈', gender: 'f', age: null, titles: [], placeId: 'pD2' }
+];
+var dupR = [
+    { from: 'w', to: 'u', type: '配偶' }, { from: 'h', to: 'a', type: '配偶' }
+];
+var dupG = radialPlaced(dupP, dupR, 'me');
+var dupSp = dupG.edges.filter(function (e) { return e.kind === 'spouse'; });
+ok(dupSp.length === 2, '已有配偶的人不再被推断出第二对（实际 ' + dupSp.length + ' 条婚线）');
 // 同辈同环：同为最高辈的 15公/三婆 半径相同
 ok(a1 && c1 && Math.abs(a1.r - c1.r) < 1, '同辈（15公/三婆）应在同一环（半径相同）');
 // 不同地点分占不同扇区：三叔(b) 与 15公(a) 角度差明显

@@ -1139,6 +1139,16 @@
   // 去掉排行前缀后的称谓（"23公" → "公"）
   function baseTitle(name) { return splitRank(name).base; }
 
+  // 能成对出现在合写称谓里的长辈词（公/婆、爹/妈、叔/婶…）。哥姐弟妹、儿女、
+  // 侄甥、孙子孙女以及认不出的名字都不参与自动配偶配对——他们本就不是夫妻。
+  var SPOUSE_WORD = { '公':1, '婆':1, '爷':1, '奶':1, '祖父':1, '祖母':1,
+      '爹':1, '妈':1, '爸':1, '父':1, '母':1, '叔':1, '婶':1, '舅':1, '姨':1, '伯':1 };
+  // 可配对称谓（供数据层配偶推断、布局层自动摆位共用，规则只此一份）
+  function spouseTitle(name) {
+    var base = baseTitle(name);
+    return SPOUSE_WORD[base] ? base : null;
+  }
+
   // 血亲判定（供关系图布局用）：先查词表「姻亲」组（含俗称归一），
   // 再按本项目父系称谓约定补几个常见姻亲词。布局层不再自己维护一套词表，
   // 避免「岳父/公公」这类标准姻亲被当成血亲挂父子线。
@@ -1232,14 +1242,7 @@
         var map = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30,'两':2,'零':0,'〇':0 };
         return map[t] !== undefined ? map[t] : t;
     }
-    // 能成对出现在合写称谓里的长辈词（公/婆、爹/妈…）。哥姐弟妹、儿女、侄甥、
-    // 孙子孙女以及名字认不出的人都不参与自动配偶配对——他们本来就不是夫妻关系。
-    var SPOUSE_WORD = { '公':1, '婆':1, '爷':1, '奶':1, '祖父':1, '祖母':1,
-        '爹':1, '妈':1, '爸':1, '父':1, '母':1, '叔':1, '婶':1, '舅':1, '姨':1, '伯':1 };
-    function spouseWord(p) {
-        var base = baseTitle(p.name);
-        return SPOUSE_WORD[base] ? base : null;
-    }
+    function spouseWord(p) { return spouseTitle(p.name); }
     function genOf(p) { return genFromName(p.name, p.titles); }
     function hasSpouse(id) {
         return rels.some(function (r) {
@@ -1393,6 +1396,7 @@
     genFromName: genFromName,
     baseTitle: baseTitle,
     isBlood: isBlood,
+    spouseTitle: spouseTitle,
     matchStrength: matchStrength,
     buildRelations: buildRelations,
     attachSamePlaceGenerations: attachSamePlaceGenerations

@@ -426,6 +426,11 @@ var GraphLayout = (function () {
         // 即使 relations 里没有配偶边，也让夫妻相邻并画出婚线。
         var placeSpouses = [];   // [aId, bId] 对
         var spouseOfLocal = {};
+        // 数据里已有配偶的人先占位：不参与自动推断，避免重婚（推断出第二条婚线）
+        norm.spouses.forEach(function (l) {
+            spouseOfLocal[l.a] = l.b;
+            spouseOfLocal[l.b] = l.a;
+        });
         if (groupByPlace) {
             var pairMap = {};
             Object.keys(info).forEach(function (id) {
@@ -442,9 +447,9 @@ var GraphLayout = (function () {
                 for (var i = 0; i < max; i++) {
                     var a = g.m[i], b = g.f[i];
                     if (spouseOfLocal[a] || spouseOfLocal[b]) continue;
-                    // 父辈血亲男女是兄妹（如叔爹+姑妈），不能自动配成夫妻；
-                    // 真正的夫妻是一方血亲、一方姻亲（叔爹+4妈、姑妈+姑丈）。
-                    if (info[a].gen === -1 && info[b].gen === -1 && info[a].blood && info[b].blood) continue;
+                    // 只有「可成对称谓」（公/婆、爹/妈、叔/婶…）才自动配夫妻：
+                    // 兄妹（叔爹+姑妈）、认不出的人都不会被乱配；与数据层同一套白名单。
+                    if (!(K && K.spouseTitle && K.spouseTitle(info[a].name) && K.spouseTitle(info[b].name))) continue;
                     spouseOfLocal[a] = b; spouseOfLocal[b] = a;
                     placeSpouses.push([a, b]);
                 }
