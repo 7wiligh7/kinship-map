@@ -62,34 +62,37 @@ CREATE TABLE IF NOT EXISTS share_codes (
 );
 
 CREATE TABLE IF NOT EXISTS regions (
-  id TEXT PRIMARY KEY,
   archive_id TEXT NOT NULL REFERENCES archives(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
   name TEXT,
   polygon TEXT,
-  ord INTEGER NOT NULL DEFAULT 0
+  ord INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (archive_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS places (
-  id TEXT PRIMARY KEY,
   archive_id TEXT NOT NULL REFERENCES archives(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
   name TEXT,
   note TEXT,
   lat REAL,
   lng REAL,
   region_id TEXT,
-  ord INTEGER NOT NULL DEFAULT 0
+  ord INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (archive_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS persons (
-  id TEXT PRIMARY KEY,
   archive_id TEXT NOT NULL REFERENCES archives(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
   name TEXT,
   gender TEXT,
   age INTEGER,
   titles TEXT,
   place_id TEXT,
   is_ego INTEGER NOT NULL DEFAULT 0,
-  ord INTEGER NOT NULL DEFAULT 0
+  ord INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (archive_id, id)
 );
 
 CREATE TABLE IF NOT EXISTS relations (
@@ -100,6 +103,54 @@ CREATE TABLE IF NOT EXISTS relations (
   type TEXT NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_regions_ws ON regions(archive_id);
+CREATE INDEX IF NOT EXISTS idx_places_ws ON places(archive_id);
+CREATE INDEX IF NOT EXISTS idx_persons_ws ON persons(archive_id);
+CREATE INDEX IF NOT EXISTS idx_relations_ws ON relations(archive_id);
+CREATE INDEX IF NOT EXISTS idx_shares_user ON shares(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+"""
+
+# 早期版本的三张子表主键只用了 id（全局唯一），不同档案里同名的 "__self__"
+# 会互相覆盖。init_db 检测到旧主键时重建为 (archive_id, id) 联合主键。
+_REBUILD_DDL = {
+    "regions": """
+CREATE TABLE regions (
+  archive_id TEXT NOT NULL REFERENCES archives(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  name TEXT,
+  polygon TEXT,
+  ord INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (archive_id, id)
+);""",
+    "places": """
+CREATE TABLE places (
+  archive_id TEXT NOT NULL REFERENCES archives(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  name TEXT,
+  note TEXT,
+  lat REAL,
+  lng REAL,
+  region_id TEXT,
+  ord INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (archive_id, id)
+);""",
+    "persons": """
+CREATE TABLE persons (
+  archive_id TEXT NOT NULL REFERENCES archives(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  name TEXT,
+  gender TEXT,
+  age INTEGER,
+  titles TEXT,
+  place_id TEXT,
+  is_ego INTEGER NOT NULL DEFAULT 0,
+  ord INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (archive_id, id)
+);""",
+}
+
+_INDEXES = """
 CREATE INDEX IF NOT EXISTS idx_regions_ws ON regions(archive_id);
 CREATE INDEX IF NOT EXISTS idx_places_ws ON places(archive_id);
 CREATE INDEX IF NOT EXISTS idx_persons_ws ON persons(archive_id);
@@ -121,10 +172,34 @@ def get_conn():
     return conn
 
 
+def _upgrade_composite_pk(conn):
+    """把旧版单列主键的 regions/places/persons 重建为 (archive_id, id)。
+
+    只在检测到旧结构时执行；已有数据原样搬过去。
+    """
+    for table in ("regions", "places", "persons"):
+        info = conn.execute("PRAGMA table_info(%s)" % table).fetchall()
+        pks = [row["name"] for row in info if row["pk"]]
+        if pks == ["archive_id", "id"]:
+            continue
+        cols = [row["name"] for row in info]
+        col_list = ", ".join(cols)
+        conn.execute("ALTER TABLE %s RENAME TO %s_old" % (table, table))
+        conn.execute(_REBUILD_DDL[table])
+        conn.execute(
+            "INSERT INTO %s (%s) SELECT %s FROM %s_old"
+            % (table, col_list, col_list, table)
+        )
+        conn.execute("DROP TABLE %s_old" % table)
+
+
 def init_db():
     conn = get_conn()
     try:
+        conn.execute("PRAGMA foreign_keys=OFF")
         conn.executescript(SCHEMA)
+        _upgrade_composite_pk(conn)
+        conn.executescript(_INDEXES)
         conn.commit()
     finally:
         conn.close()

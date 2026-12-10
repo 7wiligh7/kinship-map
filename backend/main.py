@@ -9,9 +9,10 @@
 """
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import auth, db
@@ -33,6 +34,22 @@ def _startup():
     db.init_db()
 
 
+# 一体化部署：同一个端口同时提供网页与 API。拦截源码/数据/文档等敏感路径，
+# 只让前端资源（html/js/css/vendor 等）通过。
+_SENSITIVE_PREFIXES = ("/backend", "/.git", "/.idea", "/tests", "/__pycache__")
+_SENSITIVE_SUFFIXES = (".py", ".pyc", ".db", ".db-wal", ".db-shm", ".doc", ".docx", ".pdf", ".md")
+
+
+@app.middleware("http")
+async def block_sensitive(request: Request, call_next):
+    path = request.url.path
+    low = path.lower()
+    if path.startswith(_SENSITIVE_PREFIXES) or low.endswith(_SENSITIVE_SUFFIXES) \
+            or low in ("/.gitignore", "/run_backend.py"):
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+    return await call_next(request)
+
+
 # ---------- 请求模型 ----------
 
 class RegisterIn(BaseModel):
@@ -52,6 +69,11 @@ class ShareCodeIn(BaseModel):
 
 class RedeemIn(BaseModel):
     code: str
+
+
+class ArchiveMetaIn(BaseModel):
+    name: str | None = None
+    emoji: str | None = None
 
 
 class ArchiveIn(BaseModel):
@@ -197,7 +219,8 @@ def list_archives(user: dict = Depends(current_user)):
             SELECT a.id, a.name, a.emoji, a.owner_id, a.version, a.updated_at,
                    u.username AS owner_name,
                    CASE WHEN a.owner_id=? THEN 1 ELSE 0 END AS is_owner,
-                   COALESCE(s.can_edit, 0) AS shared_can_edit
+                   COALESCE(s.can_edit, 0) AS shared_can_edit,
+                   (SELECT COUNT(*) FROM persons p WHERE p.archive_id = a.id) AS person_count
             FROM archives a
             JOIN users u ON u.id = a.owner_id
             LEFT JOIN shares s ON s.archive_id = a.id AND s.user_id = ?
@@ -215,6 +238,7 @@ def list_archives(user: dict = Depends(current_user)):
             "id": r["id"], "name": r["name"], "emoji": r["emoji"],
             "version": r["version"], "updated_at": r["updated_at"],
             "owner_id": r["owner_id"], "owner_name": r["owner_name"],
+            "person_count": r["person_count"],
             "is_owner": is_owner,
             "can_edit": True if is_owner else bool(r["shared_can_edit"]),
         })
@@ -275,6 +299,26 @@ def save_archive(archive_id: str, body: ArchiveIn, user: dict = Depends(current_
     finally:
         conn.close()
     return {"version": new_version}
+
+
+@app.patch("/api/archives/{archive_id}")
+def update_archive_meta(archive_id: str, body: ArchiveMetaIn, user: dict = Depends(current_user)):
+    conn = db.get_conn()
+    try:
+        acc = _access(conn, archive_id, user["id"])
+        if not acc["is_owner"]:
+            raise HTTPException(status_code=403, detail="只有档案所有者能修改")
+        if body.name is not None:
+            name = body.name.strip()[:64]
+            if not name:
+                raise HTTPException(status_code=400, detail="名称不能为空")
+            conn.execute("UPDATE archives SET name=? WHERE id=?", (name, archive_id))
+        if body.emoji is not None:
+            conn.execute("UPDATE archives SET emoji=? WHERE id=?", (body.emoji[:8], archive_id))
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True}
 
 
 @app.delete("/api/archives/{archive_id}")
@@ -405,3 +449,8 @@ def export_archive(archive_id: str, user: dict = Depends(current_user)):
         content=payload,
         headers={"Content-Disposition": f'attachment; filename="family_{archive_id}.json"'},
     )
+
+
+# ---------- 静态前端（同端口一体化） ----------
+# API 路由先注册，StaticFiles 只兜底其余路径；敏感路径已在中间件里拦截。
+app.mount("/", StaticFiles(directory=db.PROJECT_DIR, html=True), name="static")

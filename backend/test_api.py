@@ -74,7 +74,8 @@ try:
         ok(r.status_code == 401, "未登录访问返回 401")
 
         # 注册 B，不能读 A
-        tokB = c.post("/api/register", json={"username": "bob", "password": "secret2"}).json()["token"]
+        b_info = c.post("/api/register", json={"username": "bob", "password": "secret2"}).json()
+        tokB, bid = b_info["token"], b_info["archiveId"]
         r = c.get(f"/api/archives/{aid}", headers=H(tokB))
         ok(r.status_code == 403, "他人档案未分享返回 403")
 
@@ -119,6 +120,33 @@ try:
         ok(len(shares) == 2, "owner 看到 2 个分享成员")
         r = c.delete(f"/api/archives/{aid}/shares/{shares[0]['user_id']}", headers=H(tokA))
         ok(r.status_code == 200, "owner 可取消分享")
+
+        # 不同档案用相同业务 id（__self__ / 地点 id）互不覆盖
+        def same_payload(ver, label):
+            return {
+                "version": ver,
+                "persons": [
+                    {"id": "__self__", "name": "我" + label, "gender": "m", "age": None,
+                     "titles": [], "placeId": "pl_same"},
+                ],
+                "places": [{"id": "pl_same", "name": "同 id 地点" + label, "note": "",
+                            "lat": 30.0, "lng": 110.0, "regionId": None}],
+                "relations": [],
+                "regions": [],
+            }
+
+        r = c.put(f"/api/archives/{aid}", json=same_payload(2, "A"), headers=H(tokA))
+        ok(r.status_code == 200, "A 档案写入同名 id")
+        r = c.put(f"/api/archives/{bid}", json=same_payload(0, "B"), headers=H(tokB))
+        ok(r.status_code == 200, "B 档案写入同名 id")
+        da = c.get(f"/api/archives/{aid}", headers=H(tokA)).json()
+        db_ = c.get(f"/api/archives/{bid}", headers=H(tokB)).json()
+        ok(len(da["persons"]) == 1 and da["persons"][0]["name"] == "我A"
+           and len(da["places"]) == 1 and da["places"][0]["name"] == "同 id 地点A",
+           "A 档案数据未被 B 覆盖")
+        ok(len(db_["persons"]) == 1 and db_["persons"][0]["name"] == "我B"
+           and len(db_["places"]) == 1 and db_["places"][0]["name"] == "同 id 地点B",
+           "B 档案数据未被 A 覆盖")
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

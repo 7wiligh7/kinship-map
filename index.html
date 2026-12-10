@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="在卫星地图上记录家人位置、推算亲属称谓、查看人物关系图。纯本地应用，数据只存你自己的浏览器。">
+    <meta name="description" content="在卫星地图上记录家人位置、推算亲属称谓、查看人物关系图。局域网多账号使用，数据共享、可读可编辑分享。">
     <meta name="theme-color" content="#2b6cb0">
     <title>亲属关系地图</title>
     <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🗺️</text></svg>">
@@ -20,7 +20,26 @@
     <div class="startup" id="startup">
         <div class="startup-box">
             <div class="startup-logo">🗺️ 亲属关系地图</div>
-            <div class="startup-sub">选择档案进入</div>
+
+            <!-- 登录 / 注册 -->
+            <div id="authView">
+                <div class="startup-sub" id="authSub">登录后使用你的档案</div>
+                <input class="ws-input" id="authUser" placeholder="用户名" maxlength="32" autocomplete="username" />
+                <input class="ws-input" id="authPass" type="password" placeholder="密码（至少 6 位）" maxlength="128" autocomplete="current-password" />
+                <div class="auth-error" id="authError"></div>
+                <div class="ws-form-btns">
+                    <button type="button" class="btn-confirm" id="authSubmit" data-act="authSubmit">登录</button>
+                </div>
+                <button type="button" class="auth-switch" id="authSwitch" data-act="authSwitch">没有账号？注册</button>
+            </div>
+
+            <!-- 档案选择 -->
+            <div id="wsView" style="display:none">
+            <div class="ws-user-bar">
+                <span class="ws-user-name">👤 <b id="wsUserName">-</b></span>
+                <button type="button" class="ws-logout" data-act="logout">退出登录</button>
+            </div>
+            <div class="startup-sub" id="wsSub">选择档案进入</div>
             <div class="ws-list" id="wsList"></div>
             <div class="ws-create-form" id="wsCreateForm" style="display:none">
                 <input class="ws-input" id="wsNameInput" placeholder="档案名（如：我们家）" maxlength="20" />
@@ -44,6 +63,8 @@
                 </div>
             </div>
             <button type="button" class="ws-new-btn" id="wsNewBtn" data-act="showCreateForm">＋ 新建档案</button>
+            <button type="button" class="ws-new-btn ws-join-btn" id="wsJoinBtn" data-act="openRedeem">🔗 用分享码加入</button>
+            </div>
         </div>
     </div>
 
@@ -53,6 +74,10 @@
         <div class="demo-banner" id="demoBanner">
             <span>当前为演示数据</span>
             <button type="button" data-act="clearDemo">清空，开始记录自己的数据</button>
+        </div>
+
+        <div class="readonly-banner" id="readonlyBanner">
+            <span>只读分享：你可以查看，不能修改</span>
         </div>
 
         <div class="draw-hint" id="drawHint">
@@ -88,6 +113,7 @@
             <div class="ws-bar">
                 <span class="ws-bar-emoji" id="wsBarEmoji">🏡</span>
                 <span class="ws-bar-name" id="wsBarName">档案</span>
+                <span class="save-status" id="saveStatus"></span>
                 <button type="button" class="ws-bar-switch" data-act="showStartup">切换</button>
             </div>
 
@@ -101,12 +127,12 @@
                     <button type="button" class="place-btn key-btn" data-act="openKeySettings" title="搜索源设置（高德/天地图 key，免费）" aria-label="搜索源设置">⚙</button>
                 </div>
                 <div class="place-results" id="placeResults"></div>
-                <button type="button" class="region-add" data-act="startDrawRegion">＋ 地图上框选新区域</button>
+                <button type="button" class="region-add ro-edit" data-act="startDrawRegion">＋ 地图上框选新区域</button>
                 <button type="button" class="region-add offline-add" data-act="offlineRegionDialog" title="把当前区域的瓦片下到本地；已打开的页面断网也能看（页面本身首次打开仍需联网）">⤓ 缓存本区离线图</button>
             </div>
 
             <div class="sidebar-menu">
-                <button type="button" class="menu-item" data-act="addPlace">
+                <button type="button" class="menu-item ro-edit" data-act="addPlace">
                     <span class="menu-icon" aria-hidden="true">📍</span>
                     <span class="menu-text">添加地点</span>
                 </button>
@@ -116,7 +142,7 @@
                     <span class="menu-text">人物关系图</span>
                 </button>
 
-                <button type="button" class="menu-item" data-act="importData">
+                <button type="button" class="menu-item ro-edit" data-act="importData">
                     <span class="menu-icon" aria-hidden="true">📥</span>
                     <span class="menu-text">导入数据</span>
                 </button>
@@ -126,13 +152,22 @@
                     <span class="menu-text">导出数据</span>
                 </button>
 
-                <button type="button" class="menu-item" data-act="clearAll">
+                <button type="button" class="menu-item" data-act="openSharePanel">
+                    <span class="menu-icon" aria-hidden="true">🔗</span>
+                    <span class="menu-text">分享档案</span>
+                </button>
+
+                <button type="button" class="menu-item ro-edit" data-act="clearAll">
                     <span class="menu-icon" aria-hidden="true">🗑️</span>
                     <span class="menu-text">清除所有数据</span>
                 </button>
             </div>
 
             <div class="sidebar-footer">
+                <div class="account-bar">
+                    <span class="account-name" id="accountName">-</span>
+                    <button type="button" class="account-logout" data-act="logout">退出</button>
+                </div>
                 <span class="version">v1.10 · 构建 1.10（地点/称谓模型 · 蛛网关系图 · 世代圈层 · 点节点加关系）</span>
 
             </div>
@@ -224,8 +259,8 @@
 
             <div class="info-card-buttons">
                 <button type="button" class="btn-cancel" data-act="closeInfoCard">关闭</button>
-                <button type="button" class="btn-cancel" data-act="showRelForm">+ 关系</button>
-                <button type="button" class="btn-confirm" data-act="editPlace">编辑地点</button>
+                <button type="button" class="btn-cancel ro-edit" data-act="showRelForm">+ 关系</button>
+                <button type="button" class="btn-confirm ro-edit" data-act="editPlace">编辑地点</button>
                 <button type="button" class="btn-cancel" data-act="openGraph">关系图</button>
             </div>
         </div>
@@ -233,7 +268,7 @@
         <div class="graph-panel" id="graphPanel">
             <div class="graph-header">
                 <span class="graph-title">人物关系图</span>
-                <button type="button" class="graph-fill" data-act="autoFillRelations" title="按每个人的称谓自动反推关系边（只新增，不改动已有关系）；同辈按名字前的排行定长幼与左右顺序">补齐关系网</button>
+                <button type="button" class="graph-fill ro-edit" data-act="autoFillRelations" title="按每个人的称谓自动反推关系边（只新增，不改动已有关系）；同辈按名字前的排行定长幼与左右顺序">补齐关系网</button>
                 <span class="graph-hint">蛛网式：中心是我 · 圈层按世代（一世最高，越内辈分越大） · 拖动平移 / 滚轮缩放 / 双击放大 · 点击定位</span>
                 <button type="button" class="close-btn" data-act="closeGraph" aria-label="关闭关系图">×</button>
             </div>

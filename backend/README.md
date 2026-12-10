@@ -5,10 +5,10 @@ FastAPI + SQLite。用户账号、档案存取、分享码共享。
 ## 依赖
 
 ```bash
-pip install fastapi uvicorn
+pip install fastapi uvicorn bcrypt
 ```
 
-（密码哈希用 bcrypt，测试用 httpx，均已安装。）
+（测试另需 `httpx`。）
 
 ## 启动
 
@@ -19,7 +19,9 @@ python run_backend.py                 # 0.0.0.0:8001，局域网可访问
 python run_backend.py --port 9000     # 换端口
 ```
 
-其他设备访问：`http://<本机局域网IP>:8001/api/health`
+同一个端口同时提供网页和 API：本机打开 `http://127.0.0.1:8001/`，其他设备打开 `http://<本机局域网IP>:8001/`。
+
+网页需要的源码/文档/数据库路径已在中间件里拦截（`/backend`、`*.py`、`*.db`、`*.md` 等返回 404）。
 
 ## 数据
 

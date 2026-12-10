@@ -1,8 +1,32 @@
-var WS_LIST_KEY = 'kinmap_workspaces';
-var LEGACY_KEY = 'kinmap_data';
+var TOKEN_KEY = 'kinmap_token';
+var USER_KEY = 'kinmap_user';
 var DEMO_FLAG = 'kinmap_demo_done';
 // 内置「我」：不归属任何地点、不需要用户录入；每份档案都有且只有一个。
 var EGO_ID = '__self__';
+
+// 服务端状态：token、用户、档案列表、当前档案版本与权限、自动保存状态
+var apiState = {
+    token: '',
+    user: null,
+    archives: [],
+    archiveVersion: 0,
+    canEdit: true,
+    isOwner: true,
+    dirty: false,
+    saving: false,
+    saveBlocked: false,
+    saveTimer: null,
+    savePromise: null,
+    authMode: 'login'
+};
+
+try {
+    apiState.token = localStorage.getItem(TOKEN_KEY) || '';
+    apiState.user = JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+} catch (e) {
+    apiState.token = '';
+    apiState.user = null;
+}
 
 var map = null;
 var addMode = false;
@@ -181,21 +205,155 @@ function boxAround(pts, pad) {
     ];
 }
 
-/* ===== workspace ===== */
+/* ===== 账号 / API ===== */
 
-function getWsList() {
+// 同源部署：网页和 API 都在同一个端口，路径直接写 /api/...
+function api(path, opts) {
+    opts = opts || {};
+    var headers = {};
+    var body = opts.body;
+    if (body !== undefined && body !== null && typeof body !== 'string') {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(body);
+    }
+    if (opts.headers) {
+        Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
+    }
+    if (apiState.token) headers['Authorization'] = 'Bearer ' + apiState.token;
+    return fetch(path, { method: opts.method || 'GET', headers: headers, body: body })
+        .then(function (res) {
+            return res.text().then(function (txt) {
+                var data = null;
+                try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
+                if (res.ok) return data;
+                if (res.status === 401) clearSession();
+                var detail = data && data.detail;
+                var msg = detail && (detail.message || detail);
+                if (!msg || typeof msg !== 'string') msg = '请求失败（' + res.status + '）';
+                var err = new Error(msg);
+                err.status = res.status;
+                err.data = data;
+                throw err;
+            });
+        });
+}
+
+function saveSession(token, user) {
+    apiState.token = token || '';
+    apiState.user = user || null;
     try {
-        var l = JSON.parse(localStorage.getItem(WS_LIST_KEY));
-        return Array.isArray(l) ? l : [];
-    } catch (e) { return []; }
+        if (token) localStorage.setItem(TOKEN_KEY, token);
+        else localStorage.removeItem(TOKEN_KEY);
+        if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+        else localStorage.removeItem(USER_KEY);
+    } catch (e) {}
 }
 
-function saveWsList(list) {
-    localStorage.setItem(WS_LIST_KEY, JSON.stringify(list));
+function clearSession() {
+    saveSession('', null);
 }
 
-function wsKey(id) {
-    return 'kinmap_data_' + id;
+function isLoggedIn() {
+    return !!apiState.token;
+}
+
+function demoKey(id) {
+    return 'kinmap_demo_' + id;
+}
+
+function loadArchives() {
+    return api('/api/archives').then(function (r) {
+        apiState.archives = (r && r.archives) || [];
+        return apiState.archives;
+    });
+}
+
+/* ===== 登录 / 注册 ===== */
+
+function showAuth(msg) {
+    var av = document.getElementById('authView');
+    var wv = document.getElementById('wsView');
+    if (av) av.style.display = 'block';
+    if (wv) wv.style.display = 'none';
+    var err = document.getElementById('authError');
+    if (err) err.textContent = msg || '';
+    var startup = document.getElementById('startup');
+    if (startup) startup.classList.remove('hidden');
+    var u = document.getElementById('authUser');
+    if (u && !u.value) setTimeout(function () { u.focus(); }, 0);
+}
+
+function showArchiveView() {
+    var av = document.getElementById('authView');
+    var wv = document.getElementById('wsView');
+    if (av) av.style.display = 'none';
+    if (wv) wv.style.display = 'block';
+    var startup = document.getElementById('startup');
+    if (startup) startup.classList.remove('hidden');
+}
+
+function authSwitch() {
+    apiState.authMode = apiState.authMode === 'login' ? 'register' : 'login';
+    var isLogin = apiState.authMode === 'login';
+    document.getElementById('authSub').textContent = isLogin ? '登录后使用你的档案' : '注册一个新账号（数据保存在服务器）';
+    document.getElementById('authSubmit').textContent = isLogin ? '登录' : '注册';
+    document.getElementById('authSwitch').textContent = isLogin ? '没有账号？注册' : '已有账号？登录';
+    document.getElementById('authError').textContent = '';
+}
+
+function authSubmit() {
+    if (apiState._authBusy) return;
+    var username = document.getElementById('authUser').value.trim();
+    var password = document.getElementById('authPass').value;
+    var errBox = document.getElementById('authError');
+    if (!username) { errBox.textContent = '请输入用户名'; return; }
+    if (password.length < 6) { errBox.textContent = '密码至少 6 位'; return; }
+    var isLogin = apiState.authMode === 'login';
+    var btn = document.getElementById('authSubmit');
+    apiState._authBusy = true;
+    btn.disabled = true;
+    errBox.textContent = '';
+    api('/api/' + (isLogin ? 'login' : 'register'), {
+        method: 'POST',
+        body: { username: username, password: password }
+    }).then(function (r) {
+        saveSession(r.token, r.user);
+        document.getElementById('authPass').value = '';
+        return loadArchives().then(afterLogin);
+    }).catch(function (e) {
+        errBox.textContent = e.message || '登录失败';
+    }).then(function () {
+        apiState._authBusy = false;
+        btn.disabled = false;
+    });
+}
+
+// 登录后的落地：只有一个档案就直接进，否则显示列表
+function afterLogin() {
+    var nameEl = document.getElementById('wsUserName');
+    if (nameEl && apiState.user) nameEl.textContent = apiState.user.username;
+    var accEl = document.getElementById('accountName');
+    if (accEl && apiState.user) accEl.textContent = apiState.user.username;
+    if (apiState.archives.length === 1 && !apiState.forceList) {
+        enterWorkspace(apiState.archives[0].id);
+    } else {
+        renderStartup();
+    }
+}
+
+function logout() {
+    var finish = function () {
+        clearSession();
+        apiState.archives = [];
+        apiState.user = null;
+        location.reload();
+    };
+    var call = function () {
+        api('/api/logout', { method: 'POST' }).catch(function () {}).then(finish);
+    };
+    var wait = apiState.savePromise || Promise.resolve();
+    if (apiState.dirty && apiState.canEdit) wait = wait.then(flushSave);
+    wait.then(call);
 }
 
 function makeEgo(gender) {
@@ -261,73 +419,176 @@ function ensureEgo(d) {
     });
 }
 
-function loadWs(id) {
-    var raw = localStorage.getItem(wsKey(id));
-    if (!raw) return null;
-    try { return normalizeData(JSON.parse(raw)); } catch (e) { return null; }
+/* ===== 保存（防抖 PUT + version 乐观锁） ===== */
+
+function archivePayload() {
+    var d = state.data || freshV3();
+    return {
+        version: apiState.archiveVersion,
+        activeRegionId: d.activeRegionId || null,
+        regionsCleared: d.regionsCleared === true,
+        titlesSplit: d.titlesSplit || 0,
+        regions: d.regions || [],
+        places: d.places || [],
+        persons: d.persons || [],
+        relations: d.relations || []
+    };
 }
 
-function saveWsData(id, data) {
-    try { localStorage.setItem(wsKey(id), JSON.stringify(data)); } catch (e) { toast('本地存储失败：' + e.message); }
+function setSaveStatus(kind) {
+    var el = document.getElementById('saveStatus');
+    if (!el) return;
+    var txt = { saved: '已保存', saving: '保存中…', error: '保存失败', conflict: '有冲突', readonly: '只读' }[kind] || '';
+    el.textContent = txt;
+    el.className = 'save-status' + (kind ? ' ' + kind : '');
 }
 
+// 所有业务代码仍然同步改 state.data，然后调 saveData()；这里只负责防抖上传。
 function saveData() {
-    if (state.workspace) saveWsData(state.workspace.id, state.data);
+    if (!state.data || !state.workspace) return;
+    if (!apiState.canEdit) { setSaveStatus('readonly'); return; }
+    if (apiState.saveBlocked) return;
+    apiState.dirty = true;
+    setSaveStatus('saving');
+    clearTimeout(apiState.saveTimer);
+    apiState.saveTimer = setTimeout(flushSave, 500);
+}
+
+function flushSave() {
+    if (!state.workspace || apiState.saving || !apiState.dirty) return Promise.resolve();
+    if (!apiState.canEdit) { apiState.dirty = false; setSaveStatus('readonly'); return Promise.resolve(); }
+    if (apiState.saveBlocked) return Promise.resolve();
+    // 记住这次请求属于哪个档案：切档案后旧请求的回包不能把新档案的 version 改掉
+    var archiveId = state.workspace.id;
+    var body = archivePayload();
+    apiState.dirty = false;
+    apiState.saving = true;
+    var req = api('/api/archives/' + encodeURIComponent(archiveId), {
+        method: 'PUT',
+        body: body
+    }).then(function (r) {
+        apiState.saving = false;
+        if (!state.workspace || state.workspace.id !== archiveId) return; // 已切走，丢弃旧回包
+        apiState.archiveVersion = r.version;
+        if (apiState.dirty) return flushSave();
+        setSaveStatus('saved');
+    }).catch(function (e) {
+        apiState.saving = false;
+        if (!state.workspace || state.workspace.id !== archiveId) return;
+        if (e.status === 409) {
+            apiState.saveBlocked = true;
+            apiState.dirty = false;
+            setSaveStatus('conflict');
+            showConflictDialog(e);
+        } else if (e.status === 401) {
+            apiState.dirty = false;
+            setSaveStatus('error');
+            showDialog({
+                title: '登录已过期',
+                body: '<div class="dialog-note">登录状态已失效，未保存的改动无法上传。请重新登录；如果需要保留当前改动，先「导出数据」再登录导入。</div>',
+                buttons: [
+                    { label: '重新登录', cls: 'btn-confirm', onClick: function () { location.reload(); } },
+                    { label: '留在本页', cls: 'btn-cancel', onClick: function () {} }
+                ]
+            });
+        } else {
+            apiState.dirty = true;
+            setSaveStatus('error');
+            toast('保存失败：' + e.message + '（5 秒后重试）', 4000);
+            clearTimeout(apiState.saveTimer);
+            apiState.saveTimer = setTimeout(flushSave, 5000);
+        }
+    });
+    apiState.savePromise = req;
+    return req;
+}
+
+function showConflictDialog(e) {
+    var cur = e && e.data && e.data.detail && e.data.detail.current_version;
+    showDialog({
+        title: '数据已被其他人修改',
+        body: '<div class="dialog-note">这个档案在你编辑期间被其他人保存过' +
+            (cur != null ? '（服务器版本 ' + esc(String(cur)) + '）' : '') +
+            '。为避免覆盖对方的修改，自动保存已暂停。<br><br>' +
+            '建议刷新页面加载最新数据；你在本页未保存的改动会丢失。</div>',
+        buttons: [
+            { label: '刷新页面', cls: 'btn-confirm', onClick: function () { location.reload(); } },
+            { label: '留在此页（不再自动保存）', cls: 'btn-cancel', onClick: function () {} }
+        ]
+    });
 }
 
 function updateWsMeta(patch) {
-    var list = getWsList();
-    for (var i = 0; i < list.length; i++) {
-        if (list[i].id === state.workspace.id) {
-            Object.keys(patch).forEach(function (k) { list[i][k] = patch[k]; });
-            break;
-        }
+    if (!state.workspace) return;
+    var pid = state.workspace.id;
+    if (Object.prototype.hasOwnProperty.call(patch, 'demo')) {
+        state.isDemo = !!patch.demo;
+        try {
+            if (patch.demo) localStorage.setItem(demoKey(pid), '1');
+            else localStorage.removeItem(demoKey(pid));
+        } catch (e) {}
     }
-    saveWsList(list);
-    state.workspace = list.filter(function (w) { return w.id === state.workspace.id; })[0] || state.workspace;
-}
-
-function migrateLegacy() {
-    if (localStorage.getItem(WS_LIST_KEY)) return;
-    var raw = localStorage.getItem(LEGACY_KEY);
-    if (!raw) return;
-    var d = null;
-    try { d = normalizeData(JSON.parse(raw)); } catch (e) { d = null; }
-    if (!d) return;
-    var ws = { id: 'ws_' + Date.now().toString(36), name: '我的档案', emoji: '🏡', createdAt: Date.now() };
-    saveWsList([ws]);
-    saveWsData(ws.id, d);
-    localStorage.removeItem(LEGACY_KEY);
+    var body = {};
+    ['name', 'emoji'].forEach(function (k) {
+        if (patch[k] != null) {
+            body[k] = patch[k];
+            state.workspace[k] = patch[k];
+            apiState.archives.forEach(function (a) { if (a.id === pid) a[k] = patch[k]; });
+        }
+    });
+    if (!Object.keys(body).length) return;
+    api('/api/archives/' + encodeURIComponent(pid), { method: 'PATCH', body: body })
+        .catch(function (e) {
+            if (e.status !== 403) toast('档案信息保存失败：' + e.message);
+        });
 }
 
 function renderStartup() {
-    var list = getWsList();
+    if (!isLoggedIn()) { showAuth(); return; }
+    showArchiveView();
+    var list = apiState.archives;
     var box = document.getElementById('wsList');
     if (!list.length) {
         box.innerHTML = '<div class="ws-empty">还没有档案，点下方「新建档案」开始</div>';
     } else {
         box.innerHTML = list.map(function (w) {
-            var d = loadWs(w.id);
-            var n = d ? d.persons.length : 0;
+            var meta = [(w.person_count || 0) + ' 人'];
+            if (!w.is_owner) {
+                meta.push('来自 ' + (w.owner_name || '他人'));
+                meta.push(w.can_edit ? '可编辑' : '只读');
+            }
+            var del = w.is_owner
+                ? '<button type="button" class="ws-card-del" title="删除档案" aria-label="删除档案 ' + esc(w.name) + '" data-act="deleteWorkspace" data-id="' + esc(w.id) + '">✕</button>'
+                : '';
             return '<div class="ws-card" role="button" tabindex="0" data-act="enterWorkspace" data-id="' + esc(w.id) + '">' +
                 '<span class="ws-card-emoji">' + esc(w.emoji || '🏡') + '</span>' +
                 '<span class="ws-card-info"><div class="ws-card-name">' + esc(w.name) + '</div>' +
-                '<div class="ws-card-meta">' + n + ' 人</div></span>' +
-                '<button type="button" class="ws-card-del" title="删除档案" aria-label="删除档案 ' + esc(w.name) + '" data-act="deleteWorkspace" data-id="' + esc(w.id) + '">✕</button>' +
+                '<div class="ws-card-meta">' + esc(meta.join(' · ')) + '</div></span>' + del +
                 '</div>';
         }).join('');
     }
+    var ub = document.getElementById('wsUserName');
+    if (ub && apiState.user) ub.textContent = apiState.user.username;
     document.getElementById('startup').classList.remove('hidden');
 }
 
 function showStartup() {
     toggleSidebarIfOpen();
-    renderStartup();
+    if (!isLoggedIn()) { showAuth(); return; }
+    apiState.forceList = true;
+    showArchiveView();
+    document.getElementById('wsList').innerHTML = '<div class="ws-empty">加载中…</div>';
+    loadArchives().then(renderStartup).catch(function (e) {
+        renderStartup();
+        toast('获取档案失败：' + e.message);
+    });
 }
 
 function showCreateForm() {
     document.getElementById('wsCreateForm').style.display = 'block';
     document.getElementById('wsNewBtn').style.display = 'none';
+    var j = document.getElementById('wsJoinBtn');
+    if (j) j.style.display = 'none';
     document.getElementById('wsNameInput').focus();
 }
 
@@ -378,6 +639,8 @@ function pickNewWsPlace(i) {
 function hideCreateForm() {
     document.getElementById('wsCreateForm').style.display = 'none';
     document.getElementById('wsNewBtn').style.display = 'block';
+    var j = document.getElementById('wsJoinBtn');
+    if (j) j.style.display = 'block';
     document.getElementById('wsNameInput').value = '';
     document.getElementById('wsPlaceInput').value = '';
     document.getElementById('wsPlaceResults').innerHTML = '';
@@ -390,26 +653,29 @@ function createWorkspace() {
     var name = document.getElementById('wsNameInput').value.trim() || '我们的家';
     var picked = document.querySelector('.ws-emoji.picked');
     var emoji = picked ? picked.getAttribute('data-e') : '🏡';
-    var list = getWsList();
-    var isFirstEver = list.length === 0;
-    var ws = { id: 'ws_' + Date.now().toString(36), name: name, emoji: emoji, createdAt: Date.now() };
-    list.push(ws);
-    saveWsList(list);
-    var data = freshV3();
-    if (isFirstEver && CONFIG.DEMO_ON_EMPTY && !localStorage.getItem(DEMO_FLAG)) {
-        data = demoData();
-        ws.demo = true;
-        saveWsList(list);
-    }
-    saveWsData(ws.id, data);
     var pendingPlace = state._newWsPlace;
-    hideCreateForm();
-    enterWorkspace(ws.id);
-    // 建档时选过居住地：只把地图定位过去，不自动建区（建区仍由用户框选/点选决定）
-    if (pendingPlace && state.data && !state.data.regions.length) {
-        // 延后一拍：等地图首次布局/尺寸就绪，避免被初始视野覆盖
-        setTimeout(function () { focusWsPlace(pendingPlace); }, 60);
-    }
+    var btn = document.querySelector('[data-act="createWorkspace"]');
+    if (btn) btn.disabled = true;
+    api('/api/archives', { method: 'POST' })
+        .then(function (r) {
+            return api('/api/archives/' + encodeURIComponent(r.id), {
+                method: 'PATCH',
+                body: { name: name, emoji: emoji }
+            }).catch(function () {}).then(function () {
+                return loadArchives();
+            }).then(function () {
+                return enterWorkspace(r.id);
+            });
+        })
+        .then(function () {
+            hideCreateForm();
+            // 建档时选过居住地：只把地图定位过去，不自动建区（建区仍由用户框选/点选决定）
+            if (pendingPlace && state.data && !state.data.regions.length) {
+                setTimeout(function () { focusWsPlace(pendingPlace); }, 60);
+            }
+        })
+        .catch(function (e) { toast('新建档案失败：' + e.message); })
+        .then(function () { if (btn) btn.disabled = false; });
 }
 
 // 新建档案后把地图移到"主要居住地"，仅定位、不建区域
@@ -422,14 +688,22 @@ function focusWsPlace(place) {
 }
 
 function deleteWorkspace(id) {
-    var list = getWsList();
-    var ws = list.filter(function (w) { return w.id === id; })[0];
+    var ws = apiState.archives.filter(function (w) { return w.id === id; })[0];
     if (!ws) return;
+    if (!ws.is_owner) { toast('只有档案所有者能删除'); return; }
     if (!confirm('删除档案「' + ws.name + '」？其全部数据将被清除，不可恢复。')) return;
-    saveWsList(list.filter(function (w) { return w.id !== id; }));
-    localStorage.removeItem(wsKey(id));
-    renderStartup();
-    toast('已删除档案');
+    api('/api/archives/' + encodeURIComponent(id), { method: 'DELETE' })
+        .then(function () { return loadArchives(); })
+        .then(function () {
+            if (state.workspace && state.workspace.id === id) {
+                state.workspace = null;
+                state.data = null;
+                document.getElementById('startup').classList.remove('hidden');
+            }
+            renderStartup();
+            toast('已删除档案');
+        })
+        .catch(function (e) { toast('删除失败：' + e.message); });
 }
 
 // 切换档案：把上一个档案的瞬时状态清干净，避免痕迹带进新档案
@@ -460,32 +734,228 @@ function resetWorkspaceUI() {
 }
 
 function enterWorkspace(id) {
-    var list = getWsList();
-    var ws = list.filter(function (w) { return w.id === id; })[0];
-    if (!ws) return;
-    state.tilesReady = false; /* 等视野适配到当前区域后再建瓦片 */
-    state.workspace = ws;
-    state.isDemo = !!ws.demo;
-    state.data = loadWs(id) || freshV3();
-    // 打开档案：把手填称谓逐个拆成独立称谓条目（一次性，data.titlesSplit 标记）
-    var splitN = Places.splitHandFilledTitles(state.data);
-    if (splitN) saveData();
-    resetWorkspaceUI();
-    document.getElementById('startup').classList.add('hidden');
-    document.getElementById('wsBarEmoji').textContent = ws.emoji || '🏡';
-    document.getElementById('wsBarName').textContent = ws.name;
-    if (!map) {
-        initMap();
-    } else {
-        map.invalidateSize();
+    var meta = apiState.archives.filter(function (w) { return w.id === id; })[0];
+    // 切到别的档案前，先把当前档案还没上传的改动发出去，避免丢掉最后 500ms 内的编辑
+    var prev = state.workspace;
+    var pre = Promise.resolve();
+    if (prev && prev.id !== id && apiState.canEdit && !apiState.saveBlocked) {
+        if (apiState.saving && apiState.savePromise) pre = apiState.savePromise;
+        else if (apiState.dirty) pre = flushSave();
     }
-    showDemoBanner();
-    renderRegions();
-    renderAll(false);
-    fitActiveRegion();
-    state.tilesReady = true;
-    syncTileBounds(); /* 视野就位后再建瓦片层：首屏不浪费一屏瓦片 */
-    if (splitN) toast('已把手填称谓拆成 ' + splitN + ' 个独立称谓条目（性别/年龄请在「编辑地点」补填）', 4500);
+    return pre.then(function () {
+        return api('/api/archives/' + encodeURIComponent(id));
+    }).then(function (res) {
+        apiState.saving = false;
+        apiState.forceList = false;
+        apiState.archiveVersion = res.version;
+        apiState.canEdit = !!res.can_edit;
+        apiState.isOwner = !!res.is_owner;
+        apiState.saveBlocked = false;
+        apiState.dirty = false;
+        clearTimeout(apiState.saveTimer);
+        state.tilesReady = false; /* 等视野适配到当前区域后再建瓦片 */
+        var ws = meta || { id: res.id };
+        ws.name = res.name || ws.name || '我的档案';
+        ws.emoji = res.emoji || ws.emoji || '🏡';
+        ws.can_edit = apiState.canEdit;
+        ws.is_owner = apiState.isOwner;
+        state.workspace = ws;
+
+        // 空档案：第一次使用时给一份演示数据（不落库，用户一改就变成真实数据）
+        var localDemo = false;
+        try { localDemo = localStorage.getItem(demoKey(id)) === '1'; } catch (e) {}
+        var demoFlag = null;
+        try { demoFlag = localStorage.getItem(DEMO_FLAG); } catch (e) {}
+        if (!res.persons || !res.persons.length) {
+            state.isDemo = apiState.canEdit && (localDemo || (CONFIG.DEMO_ON_EMPTY && !demoFlag));
+            state.data = state.isDemo ? demoData() : freshV3();
+        } else {
+            state.isDemo = localDemo;
+            state.data = normalizeData(res) || freshV3();
+        }
+
+        // 打开档案：把手填称谓逐个拆成独立称谓条目（一次性，data.titlesSplit 标记）
+        var splitN = Places.splitHandFilledTitles(state.data);
+        if (splitN) saveData();
+        resetWorkspaceUI();
+        document.getElementById('startup').classList.add('hidden');
+        document.getElementById('wsBarEmoji').textContent = ws.emoji || '🏡';
+        document.getElementById('wsBarName').textContent = ws.name || '档案';
+        var accEl = document.getElementById('accountName');
+        if (accEl && apiState.user) accEl.textContent = apiState.user.username;
+        setReadOnlyUI(!apiState.canEdit);
+        setSaveStatus(apiState.canEdit ? 'saved' : 'readonly');
+        if (!map) {
+            initMap();
+        } else {
+            map.invalidateSize();
+        }
+        showDemoBanner();
+        renderRegions();
+        renderAll(false);
+        fitActiveRegion();
+        state.tilesReady = true;
+        syncTileBounds(); /* 视野就位后再建瓦片层：首屏不浪费一屏瓦片 */
+        if (splitN) toast('已把手填称谓拆成 ' + splitN + ' 个独立称谓条目（性别/年龄请在「编辑地点」补填）', 4500);
+    }).catch(function (e) {
+        if (e.status === 401) return;
+        toast('打开档案失败：' + e.message);
+        showStartup();
+    });
+}
+
+function setReadOnlyUI(ro) {
+    document.body.classList.toggle('readonly', ro);
+    var b = document.getElementById('readonlyBanner');
+    if (b) b.classList.toggle('show', ro);
+}
+
+// 所有修改入口的统一守卫：只读分享直接拦下，避免界面显示"已保存"的假象
+function canEditNow() {
+    if (apiState.canEdit) return true;
+    toast('只读分享：你没有修改权限');
+    return false;
+}
+
+/* ===== 分享 ===== */
+
+function openSharePanel() {
+    if (!state.workspace) return;
+    if (!apiState.isOwner) {
+        showDialog({
+            title: '分享与成员',
+            body: '<div class="dialog-note">这个档案由所有者分享给你，当前权限：' +
+                (apiState.canEdit ? '可编辑' : '只读') + '。<br>' +
+                '如果你有新的分享码，可以在这里兑换加入其他档案。</div>',
+            buttons: [
+                { label: '兑换分享码', cls: 'btn-confirm', onClick: openRedeem },
+                { label: '关闭', cls: 'btn-cancel', onClick: function () {} }
+            ]
+        });
+        return;
+    }
+    showDialog({
+        title: '分享档案',
+        body: '<div class="dialog-note">生成一个分享码发给对方；对方登录后在「分享档案 → 兑换分享码」里输入即可访问这个档案。</div>' +
+            '<div class="share-opt"><label><input type="checkbox" id="shareCanEdit"> 允许对方编辑（不勾选＝只能查看）</label></div>' +
+            '<div class="share-opt"><label>有效期：<select id="shareExpire">' +
+            '<option value="24">1 天</option><option value="72" selected>3 天</option>' +
+            '<option value="168">7 天</option><option value="720">30 天</option></select></label></div>',
+        buttons: [
+            { label: '生成分享码', cls: 'btn-confirm', onClick: makeShareCode },
+            { label: '已分享成员', cls: 'btn-cancel', onClick: showMembers },
+            { label: '兑换分享码', cls: 'btn-cancel', onClick: openRedeem },
+            { label: '关闭', cls: 'btn-cancel', onClick: function () {} }
+        ]
+    });
+}
+
+function makeShareCode() {
+    var cb = document.getElementById('shareCanEdit');
+    var sel = document.getElementById('shareExpire');
+    var canEdit = !!(cb && cb.checked);
+    var hours = sel ? Number(sel.value) : 72;
+    api('/api/archives/' + encodeURIComponent(state.workspace.id) + '/share-code', {
+        method: 'POST',
+        body: { can_edit: canEdit, expires_hours: hours }
+    }).then(function (r) {
+        showDialog({
+            title: '分享码已生成',
+            body: '<div class="share-code">' + esc(r.code) + '</div>' +
+                '<div class="dialog-note">有效期至 ' + esc(r.expires_at) + '，权限：' +
+                (r.can_edit ? '可编辑' : '只读') + '。<br>每个分享码只能被一个账号使用一次。</div>',
+            buttons: [
+                { label: '复制', cls: 'btn-confirm', onClick: function () { copyText(r.code); } },
+                { label: '关闭', cls: 'btn-cancel', onClick: function () {} }
+            ]
+        });
+    }).catch(function (e) { toast('生成失败：' + e.message); });
+}
+
+function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(t).then(function () { toast('已复制'); }, function () { toast('复制失败，请手动选择'); });
+    } else {
+        toast('分享码：' + t);
+    }
+}
+
+function openRedeem() {
+    showDialog({
+        title: '兑换分享码',
+        body: '<div class="dialog-note">输入别人给你的分享码（不区分大小写）。</div>' +
+            '<input class="ws-input share-input" id="redeemInput" placeholder="例如 AB3D5FGH" maxlength="16" />',
+        buttons: [
+            {
+                label: '加入', cls: 'btn-confirm', onClick: function () {
+                    var el = document.getElementById('redeemInput');
+                    var code = el ? el.value.trim() : '';
+                    if (!code) { toast('请输入分享码'); return; }
+                    redeemCode(code);
+                }
+            },
+            { label: '取消', cls: 'btn-cancel', onClick: function () {} }
+        ]
+    });
+    setTimeout(function () {
+        var el = document.getElementById('redeemInput');
+        if (el) el.focus();
+    }, 0);
+}
+
+function redeemCode(code) {
+    api('/api/share-codes/redeem', { method: 'POST', body: { code: code } }).then(function (r) {
+        return loadArchives().then(function (list) {
+            var a = list.filter(function (x) { return x.id === r.archiveId; })[0];
+            showDialog({
+                title: '已加入分享',
+                body: '<div class="dialog-note">你现在可以访问「' + esc(a ? a.name : '分享的档案') +
+                    '」（' + (r.can_edit ? '可编辑' : '只读') + '）。</div>',
+                buttons: [
+                    {
+                        label: '立即打开', cls: 'btn-confirm', onClick: function () {
+                            apiState.forceList = false;
+                            enterWorkspace(r.archiveId);
+                        }
+                    },
+                    { label: '稍后', cls: 'btn-cancel', onClick: function () { renderStartup(); } }
+                ]
+            });
+        });
+    }).catch(function (e) { toast('兑换失败：' + e.message); });
+}
+
+function showMembers() {
+    if (!state.workspace) return;
+    api('/api/archives/' + encodeURIComponent(state.workspace.id) + '/shares').then(function (r) {
+        var shares = (r && r.shares) || [];
+        var rows = shares.length ? shares.map(function (s) {
+            return '<div class="member-row"><span class="member-name">' + esc(s.username) + '</span>' +
+                '<span class="member-right"><span class="member-perm">' + (s.can_edit ? '可编辑' : '只读') + '</span>' +
+                '<button type="button" class="btn-cancel member-del" data-member="' + s.user_id + '">移除</button></span></div>';
+        }).join('') : '<div class="dialog-note">还没有分享给任何人。</div>';
+        showDialog({
+            title: '已分享成员',
+            body: '<div class="member-list" id="memberList">' + rows + '</div>',
+            buttons: [
+                { label: '生成分享码', cls: 'btn-confirm', onClick: openSharePanel },
+                { label: '关闭', cls: 'btn-cancel', onClick: function () {} }
+            ]
+        });
+        setTimeout(function () {
+            Array.prototype.forEach.call(document.querySelectorAll('#memberList .member-del'), function (btn) {
+                btn.onclick = function () {
+                    var uid = Number(btn.getAttribute('data-member'));
+                    var row = btn.closest('.member-row');
+                    var name = row ? row.querySelector('.member-name').textContent : '该成员';
+                    if (!confirm('取消与「' + name + '」的分享？对方将不能再打开这个档案。')) return;
+                    api('/api/archives/' + encodeURIComponent(state.workspace.id) + '/shares/' + uid, { method: 'DELETE' })
+                        .then(function () { toast('已取消分享'); showMembers(); })
+                        .catch(function (e) { toast('操作失败：' + e.message); });
+                };
+            });
+        }, 0);
+    }).catch(function (e) { toast('获取成员失败：' + e.message); });
 }
 
 /* ===== data layer (v1/v2/v3 normalize) ===== */
@@ -1244,6 +1714,7 @@ function switchRegion(id) {
 }
 
 function deleteRegion(id) {
+    if (!canEditNow()) return;
     var r = state.data.regions.filter(function (x) { return x.id === id; })[0];
     if (!r) return;
     var isLast = state.data.regions.length === 1;
@@ -1269,6 +1740,7 @@ function deleteRegion(id) {
 
 function startDrawRegion() {
     if (!state.workspace) return;
+    if (!canEditNow()) return;
     if (draw.active) return;
     toggleSidebarIfOpen();
     setPreview(false); /* 进入绘制：预览态结束（绘制模式本就无硬墙，提示条会误导） */
@@ -1337,6 +1809,7 @@ function cancelDraw() {
 }
 
 function finishRegion() {
+    if (!canEditNow()) return;
     // 少于 3 个顶点：保留绘制状态，让用户继续补点（这里不撤销）
     if (draw.vertices.length < 3) { toast('至少需要 3 个顶点'); return; }
     // 闭合瞬间就校验：不合规直接撤销本次绘制，提示重新划定（不打断命名流程）
@@ -2236,6 +2709,7 @@ function markUserModified() {
 }
 
 function clearDemo() {
+    if (!canEditNow()) return;
     if (!confirm('清空演示数据，开始记录你自己的家族？')) return;
     state.data = freshV3();
     state.isDemo = false;
@@ -2252,6 +2726,7 @@ function clearDemo() {
 // 侧栏「添加地点」：进入放置模式 → 点地图 → 填地点名
 function addPlace() {
     if (!state.workspace || !state.data) return;
+    if (!canEditNow()) return;
     if (!state.data.regions.length) {
         showDialog({
             title: '先建一个区域',
@@ -2279,6 +2754,7 @@ function addPlace() {
 
 // 打开地点弹窗（新增 / 编辑）：地点信息 + 该地点的称谓条目（姓名/性别/年龄）都在这里
 function openPlaceModal(placeId, latlng) {
+    if (!canEditNow()) return;
     hideRelForm(); // 两个独立窗口互斥
     // 合写称谓的拆分放到确认保存时做：打开编辑器本身不改数据，取消也不该留副作用
     state.editingPlaceId = placeId || null;
@@ -2349,6 +2825,7 @@ function closePlaceModal() {
 }
 
 function confirmPlace() {
+    if (!canEditNow()) return;
     var name = document.getElementById('inputPlaceName').value.trim();
     if (!name) { toast('请输入地点名'); return; }
     var note = document.getElementById('inputPlaceNote').value.trim();
@@ -2469,6 +2946,7 @@ function syncPlaceEntries(placeId, entries) {
 
 // 删除地点（连带其下人物与相关关系）
 function deletePlace() {
+    if (!canEditNow()) return;
     var id = state.editingPlaceId;
     if (!id) return;
     var pl = Places.findPlace(state.data, id);
@@ -2507,6 +2985,7 @@ function removePerson(id) {
 
 // 地点人物列表里的删除按钮
 function deletePersonById(id) {
+    if (!canEditNow()) return;
     var p = findPerson(id);
     if (!p) return;
     var placeId = p.placeId;
@@ -2744,6 +3223,7 @@ function jumpToPerson(id) {
 }
 
 function deleteRelation(idx) {
+    if (!canEditNow()) return;
     var r = state.data.relations[idx];
     if (!r) return;
     if (!confirm('删除关系：' + personName(r.from) + ' 是 ' + personName(r.to) + ' 的 ' + r.type + '？')) return;
@@ -2809,6 +3289,7 @@ function refreshRelPersonSelects() {
 
 // fromId：从关系图点人物进来时，预填「关系主体」为这个人
 function showRelForm(idx, fromId) {
+    if (!canEditNow()) return;
     closePlaceModal(); // 两个独立窗口互斥
     var focus = fromId ? findPerson(fromId) : null;
     var placeId = state.selectedId || (focus ? focus.placeId : null);
@@ -2893,6 +3374,7 @@ function hideRelForm() {
 }
 
 function saveRelation() {
+    if (!canEditNow()) return;
     var from = document.getElementById('relFrom').value;
     var to = document.getElementById('relTo').value;
     var type = document.getElementById('relType').value;
@@ -2937,10 +3419,12 @@ function exportData() {
 }
 
 function importData() {
+    if (!canEditNow()) return;
     document.getElementById('importFile').click();
 }
 
 function handleImport(input) {
+    if (!canEditNow()) return;
     var f = input.files && input.files[0];
     input.value = '';
     if (!f) return;
@@ -2976,6 +3460,7 @@ function handleImport(input) {
 // 只保留本机配置（如高德/天地图 key）与离线瓦片缓存，便于重新开始记录。
 function clearAll() {
     if (!state.data) return;
+    if (!canEditNow()) return;
     var d = state.data;
     var counts = {
         regions: d.regions.length,
@@ -3043,6 +3528,7 @@ function closeGraph() {
 // 为没连进关系网的人反推关系边——只新增、不改动已有关系；
 // 同辈之间用排行定长幼（排行小的是哥哥/姐姐），关系图里同辈也按排行排序
 function autoFillRelations() {
+    if (!canEditNow()) return;
     if (!state.data || !state.data.persons.length) { toast('还没有人物数据'); return; }
     var rootId = effectiveRootId();
     if (!rootId) { toast('还没有人物数据'); return; }
@@ -3591,12 +4077,25 @@ function hideSearch() {
 function boot() {
     // relationship.js 只在本项目规则推不出正名时兜底；加载失败也不影响主引擎
     if (typeof KinshipExternal !== 'undefined') KinshipExternal.install();
-    migrateLegacy();
-    renderStartup();
     // 便于排查"改了却没生效"：标签页标题会带上构建号（构建号定义在 config.js BUILD）
     try {
         document.title = '亲属关系地图 · 构建 ' + (CONFIG.BUILD || '?');
     } catch (e) {}
+    if (!isLoggedIn()) {
+        showAuth();
+        return;
+    }
+    api('/api/me').then(function (r) {
+        apiState.user = r.user;
+        saveSession(apiState.token, r.user);
+        return loadArchives();
+    }).then(afterLogin).catch(function (e) {
+        if (e.status === 401) {
+            showAuth('登录已过期，请重新登录');
+        } else {
+            showAuth('连接服务器失败：' + e.message);
+        }
+    });
 }
 
 /* ===== 事件委托：替代内联 onclick（CSP 友好） =====
@@ -3614,6 +4113,11 @@ var ACTIONS = {
     hideCreateForm: hideCreateForm,
     createWorkspace: createWorkspace,
     showCreateForm: showCreateForm,
+    authSubmit: authSubmit,
+    authSwitch: authSwitch,
+    logout: logout,
+    openSharePanel: openSharePanel,
+    openRedeem: openRedeem,
     searchPlaces: searchPlaces,
     startDrawRegion: startDrawRegion,
     offlineRegionDialog: offlineRegionDialog,
@@ -3719,6 +4223,20 @@ document.addEventListener('keydown', function (e) {
 
 // 输入类事件改由 JS 绑定（替代原内联 oninput/onkeydown/onchange）
 document.getElementById('searchInput').addEventListener('input', function () { onSearch(this.value); });
+['authUser', 'authPass'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); authSubmit(); }
+    });
+});
+// 还有没上传的改动就关闭页面：先尽力保存，并让浏览器弹确认
+window.addEventListener('beforeunload', function (e) {
+    if (apiState.dirty && apiState.canEdit && !apiState.saveBlocked) {
+        flushSave();
+        e.preventDefault();
+        e.returnValue = '';
+    }
+});
 document.getElementById('wsPlaceInput').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') searchNewWsPlace();
 });

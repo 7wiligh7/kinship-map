@@ -411,7 +411,8 @@ button:focus-visible, [role="button"]:focus-visible {
     padding: 10px 20px;
     border-radius: 20px;
     font-size: 14px;
-    z-index: 5000;
+    /* 与对话框一致：档案列表 / 登录页上的提示也要可见 */
+    z-index: 7600;
     opacity: 0;
     visibility: hidden;
     transition: all 0.3s ease;
@@ -1158,6 +1159,130 @@ button:focus-visible, [role="button"]:focus-visible {
 }
 .ws-bar-switch:hover { background: #f0f0f0; }
 
+/* ===== 账号 / 登录 / 分享 ===== */
+.auth-error {
+    min-height: 18px;
+    font-size: 12px;
+    color: #ff8a80;
+    margin: -2px 0 10px;
+    text-align: left;
+}
+
+.auth-switch {
+    margin-top: 14px;
+    background: none;
+    border: none;
+    color: #a0c4ff;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.ws-user-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: #a0c4ff;
+}
+
+.ws-logout {
+    background: none;
+    border: 1px solid rgba(255,255,255,0.25);
+    color: #a0c4ff;
+    border-radius: 10px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 12px;
+}
+.ws-logout:hover { background: rgba(255,255,255,0.08); }
+
+.ws-join-btn { margin-top: 10px; }
+
+.save-status { font-size: 11px; color: #999; white-space: nowrap; }
+.save-status.saving { color: #f0a020; }
+.save-status.saved { color: #2e7d32; }
+.save-status.error, .save-status.conflict { color: #d32f2f; }
+.save-status.readonly { color: #777; }
+
+.account-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 12px;
+    color: #666;
+}
+
+.account-logout {
+    border: 1px solid #ddd;
+    background: #fff;
+    border-radius: 12px;
+    font-size: 12px;
+    padding: 4px 10px;
+    cursor: pointer;
+    color: #555;
+}
+.account-logout:hover { background: #f0f0f0; }
+
+.readonly-banner {
+    position: fixed;
+    top: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #607d8b;
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 18px;
+    font-size: 13px;
+    z-index: 1100;
+    display: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+    white-space: nowrap;
+}
+.readonly-banner.show { display: block; }
+
+body.readonly .ro-edit { display: none !important; }
+
+.share-opt { margin: 10px 0; font-size: 14px; color: #333; }
+.share-opt input { margin-right: 6px; }
+.share-opt select { padding: 4px 6px; border: 1px solid #ddd; border-radius: 6px; }
+
+.share-code {
+    font-family: Consolas, monospace;
+    font-size: 28px;
+    letter-spacing: 4px;
+    text-align: center;
+    padding: 14px;
+    background: #f5f9ff;
+    border: 1px dashed #a0c4ff;
+    border-radius: 10px;
+    margin: 8px 0 12px;
+    user-select: all;
+}
+
+.share-input {
+    background: #fff !important;
+    color: #333 !important;
+    border-color: #ddd !important;
+}
+
+.member-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 4px;
+    border-bottom: 1px solid #eee;
+    font-size: 14px;
+}
+.member-right { display: flex; align-items: center; gap: 10px; }
+.member-perm { font-size: 12px; color: #888; }
+.member-del { padding: 4px 10px; font-size: 12px; }
+.dialog-note { font-size: 13px; color: #555; line-height: 1.7; }
+
 /* ===== region box ===== */
 .region-box {
     padding: 12px 20px;
@@ -1434,7 +1559,8 @@ button:focus-visible, [role="button"]:focus-visible {
     position: fixed;
     inset: 0;
     background: rgba(0,0,0,0.45);
-    z-index: 4500;
+    /* 高于启动页遮罩（6000）：档案列表里生成/兑换分享码时也要能看见 */
+    z-index: 7000;
     display: flex;
     align-items: center;
     justify-content: center;
