@@ -112,8 +112,5 @@ var CONFIG = {
     TIMEOUT_SLOW: 60000,
     // 源体检用的测试地名（选一个各大源都有的地名）
     PROBE_QUERY: '北京'
-  },
-
-  // localStorage 数据键
-  STORAGE_KEY: 'kinmap_data'
+  }
 };

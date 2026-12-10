@@ -39,7 +39,7 @@
                 <span class="ws-user-name">👤 <b id="wsUserName">-</b></span>
                 <button type="button" class="ws-logout" data-act="logout">退出登录</button>
             </div>
-            <div class="startup-sub" id="wsSub">选择档案进入</div>
+            <div class="startup-sub">选择档案进入</div>
             <div class="ws-list" id="wsList"></div>
             <div class="ws-create-form" id="wsCreateForm" style="display:none">
                 <input class="ws-input" id="wsNameInput" placeholder="档案名（如：我们家）" maxlength="20" />
@@ -49,7 +49,7 @@
                     <span class="ws-place-hint" id="wsPlaceHint">选好后进地图会定位到那里，不会自动建区</span>
                 </div>
                 <div class="ws-place-results" id="wsPlaceResults"></div>
-                <div class="ws-emoji-row" id="wsEmojiRow">
+                <div class="ws-emoji-row">
                     <button type="button" class="ws-emoji picked" data-act="pickEmoji" data-e="🏡">🏡</button>
                     <button type="button" class="ws-emoji" data-act="pickEmoji" data-e="👨‍👩‍👧">👨‍👩‍👧</button>
                     <button type="button" class="ws-emoji" data-act="pickEmoji" data-e="🌳">🌳</button>
@@ -68,7 +68,7 @@
         </div>
     </div>
 
-    <div class="container" id="app">
+    <div class="container">
         <div id="map"></div>
 
         <div class="demo-banner" id="demoBanner">
@@ -224,7 +224,7 @@
                         <select id="relType" aria-label="关系类型"></select>
                     </div>
                     <div class="rel-line">
-                        <button type="button" class="btn-cross-place" id="relCrossBtn" data-act="toggleRelCross">+ 跨地点关系</button>
+                        <button type="button" class="btn-cross-place" data-act="toggleRelCross">+ 跨地点关系</button>
                         <select id="relCrossPlace" aria-label="选择跨地点" style="display:none;"></select>
                     </div>
                 </div>

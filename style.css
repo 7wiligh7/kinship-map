@@ -303,16 +303,6 @@ button:focus-visible, [role="button"]:focus-visible {
 
 .input:focus { border-color: #4caf50; }
 
-.root-row {
-    display: flex;
-    align-items: center;
-    font-size: 14px;
-    color: #333;
-    cursor: pointer;
-}
-
-.root-row input { margin-right: 8px; }
-
 .modal-buttons {
     padding: 15px 20px;
     display: flex;
@@ -345,8 +335,6 @@ button:focus-visible, [role="button"]:focus-visible {
     margin-bottom: 8px;
     align-items: center;
 }
-
-.title-input { flex: 1; }
 
 .btn-remove {
     width: 24px;
@@ -530,7 +518,6 @@ button:focus-visible, [role="button"]:focus-visible {
 
 .kin-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .kin-alias { font-size: 12px; color: #7a6a45; }
-.kin-path { font-size: 12px; color: #999; }
 
 /* 地点编辑器里的称谓条目表（一个条目 = 一个称谓）：
    同一行 称谓名 | 性别 | 年龄 | ×，
@@ -564,15 +551,6 @@ button:focus-visible, [role="button"]:focus-visible {
 .pt-kin-wrap { grid-column: 1 / -1; }
 .pt-kin-wrap summary { font-size: 12px; color: #2b6cb0; cursor: pointer; user-select: none; }
 .pt-kin { margin-top: 4px; margin-bottom: 0; font-size: 12px; }
-
-.entry-summary {
-    font-size: 14px;
-    color: #333;
-    background: #fafafa;
-    border: 1px solid #eee;
-    border-radius: 8px;
-    padding: 8px 10px;
-}
 
 .label-tip {
     font-size: 12px;
@@ -620,29 +598,6 @@ button:focus-visible, [role="button"]:focus-visible {
 }
 
 .info-card-titles { font-size: 13px; color: #666; margin-bottom: 8px; }
-/* 本土俗称：正名（高祖父）之外的民间叫法（又叫 老太爷 · 祖爷爷 · 太爷爷） */
-.info-card-alias {
-    display: none;
-    font-size: 12px;
-    color: #7a6a45;
-    background: #fbf6e9;
-    border: 1px solid #f0e6cc;
-    border-radius: 6px;
-    padding: 2px 8px;
-    margin-bottom: 6px;
-    line-height: 1.6;
-}
-
-.info-card-alias.show { display: block; }
-
-.info-card-path {
-    font-size: 12px;
-    color: #ff9800;
-    margin-bottom: 8px;
-    display: none;
-}
-
-.info-card-path.show { display: block; }
 
 /* 称谓换算（双向）：我称呼他 / 他称呼我，两行对照 */
 .kin-mutual {
@@ -722,17 +677,6 @@ button:focus-visible, [role="button"]:focus-visible {
 #relModal .rel-line select { min-width: 0; }
 #relModal .rel-line:last-child { margin-bottom: 0; }
 
-.rel-form {
-    background: #fafafa;
-    border: 1px solid #eee;
-    border-radius: 8px;
-    padding: 10px;
-    margin-top: 8px;
-    display: none;
-}
-
-.rel-form.show { display: block; }
-
 .rel-line {
     display: flex;
     align-items: center;
@@ -755,15 +699,6 @@ button:focus-visible, [role="button"]:focus-visible {
 }
 
 .rel-line span { font-size: 13px; color: #666; }
-
-.btn-small {
-    flex: none !important;
-    padding: 6px 12px !important;
-    font-size: 13px !important;
-    border: none;
-    border-radius: 4px;
-    cursor: pointer;
-}
 
 .info-card-buttons { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 
@@ -1596,5 +1531,3 @@ body.readonly .ro-edit { display: none !important; }
 .dialog-buttons button:hover { background: #e4e4e4; }
 .dialog-buttons button.primary { background: #4caf50; color: white; }
 .dialog-buttons button.primary:hover { background: #43a047; }
-.dialog-buttons button.danger { background: #ffebee; color: #d32f2f; }
-.dialog-buttons button.danger:hover { background: #ffcdd2; }

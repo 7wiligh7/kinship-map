@@ -160,7 +160,6 @@ tilecache.js    瓦片落盘缓存 IndexedDB（独立模块，只依赖 config.j
 config.js       配置（构建号/中心点/缩放/瓦片源/搜索源与 key/演示开关）
 backend/        后端（FastAPI + SQLite）：db.py 数据层 / auth.py 账号密码 / main.py 路由与静态托管 / test_api.py API 测试
 run_backend.py  启动后端（同时提供网页和 API）
-server.py       旧的纯静态服务器（仅调试前端资源时可用，不含 API）
 vendor/leaflet/ Leaflet 1.9.4（本地化，不依赖 CDN）
 vendor/relationship/ relationship.js v1.2.9（MIT，多跳称谓主换算词典，本地化）
 tests/          引擎测试

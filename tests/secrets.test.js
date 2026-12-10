@@ -12,7 +12,7 @@ var root = path.join(__dirname, '..');
 // 参与检查的仓库文件（不含 vendor/、data/、二进制）
 var FILES = [
     'config.js', 'app.js', 'geocode.js', 'kinship.js',
-    'index.html', 'style.css', 'README.md', 'server.py',
+    'index.html', 'style.css', 'README.md',
     'tests/tile.test.js', 'tests/region.test.js',
     'tests/geocode.test.js', 'tests/kinship.test.js'
 ];
