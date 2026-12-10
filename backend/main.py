@@ -8,6 +8,7 @@
 档案可通过"分享码"共享给其他用户，分享时可选是否允许编辑。
 """
 from typing import Any
+import logging
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,23 +16,34 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import auth, db
+from . import auth, config, db
+
+log = logging.getLogger("uvicorn.error")
 
 app = FastAPI(title="亲属关系地图 API", version="1.0")
 
-# 开发期局域网多端口访问：允许跨源。生产同源部署时可收紧。
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# 默认同源（网页和 API 同一个端口），不开放跨域。
+# 只有把前端单独放在别的端口/域名时，才用 KINSHIP_CORS_ORIGINS 配置白名单。
+_cors = config.cors_origins()
+if _cors:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 @app.on_event("startup")
 def _startup():
     db.init_db()
+    log.info(
+        "kinmap ready: db=%s register=%s cors=%s",
+        db.DB_PATH,
+        "on" if config.allow_register() else "off",
+        ",".join(_cors) if _cors else "same-origin",
+    )
 
 
 # 一体化部署：同一个端口同时提供网页与 API。拦截源码/数据/文档等敏感路径，
@@ -44,10 +56,18 @@ _SENSITIVE_SUFFIXES = (".py", ".pyc", ".db", ".db-wal", ".db-shm", ".doc", ".doc
 async def block_sensitive(request: Request, call_next):
     path = request.url.path
     low = path.lower()
-    if path.startswith(_SENSITIVE_PREFIXES) or low.endswith(_SENSITIVE_SUFFIXES) \
-            or low in ("/.gitignore", "/run_backend.py"):
-        return JSONResponse(status_code=404, content={"detail": "Not Found"})
-    return await call_next(request)
+    blocked = (path.startswith(_SENSITIVE_PREFIXES) or low.endswith(_SENSITIVE_SUFFIXES)
+               or low in ("/.gitignore", "/run_backend.py"))
+    if blocked:
+        resp = JSONResponse(status_code=404, content={"detail": "Not Found"})
+    else:
+        resp = await call_next(request)
+    # 基础安全响应头（不引入 CSP，避免影响 Leaflet 与内联样式）
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "same-origin")
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(self)")
+    return resp
 
 
 # ---------- 请求模型 ----------
@@ -127,13 +147,30 @@ def _access(conn, archive_id: str, user_id: int) -> dict:
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    """存活检查：同时确认 SQLite 能读，供 Docker HEALTHCHECK / 监控使用。"""
+    try:
+        conn = db.get_conn()
+        try:
+            conn.execute("SELECT 1").fetchone()
+        finally:
+            conn.close()
+    except Exception:
+        log.exception("health check failed")
+        return JSONResponse(status_code=503, content={"ok": False, "db": False})
+    return {"ok": True, "db": True}
 
 
 # ---------- 账号 ----------
 
+def _cleanup_sessions(conn):
+    """顺手清掉过期令牌，避免 sessions 表无限增长。"""
+    conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (auth.now_str(),))
+
+
 @app.post("/api/register")
 def register(body: RegisterIn):
+    if not config.allow_register():
+        raise HTTPException(status_code=403, detail="注册已关闭")
     username = body.username.strip()
     if not username:
         raise HTTPException(status_code=400, detail="用户名不能为空")
@@ -151,6 +188,7 @@ def register(body: RegisterIn):
             "INSERT INTO archives(id, owner_id, name, emoji) VALUES(?, ?, ?, ?)",
             (aid, uid, username + "的家族", "🏡"),
         )
+        _cleanup_sessions(conn)
         token = auth.new_token()
         conn.execute(
             "INSERT INTO sessions(token, user_id, expires_at) VALUES(?, ?, ?)",
@@ -172,6 +210,7 @@ def login(body: LoginIn):
         ).fetchone()
         if not row or not auth.verify_password(body.password, row["password_hash"]):
             raise HTTPException(status_code=401, detail="用户名或密码错误")
+        _cleanup_sessions(conn)
         token = auth.new_token()
         conn.execute(
             "INSERT INTO sessions(token, user_id, expires_at) VALUES(?, ?, ?)",

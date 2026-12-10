@@ -9,7 +9,7 @@ import secrets
 
 import bcrypt
 
-SESSION_DAYS = 30
+from . import config
 
 
 def hash_password(password):
@@ -31,7 +31,9 @@ def now_str():
     return datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
 
 
-def expires_str(days=SESSION_DAYS):
+def expires_str(days=None):
+    if days is None:
+        days = config.session_days()
     t = datetime.datetime.utcnow() + datetime.timedelta(days=days)
     return t.strftime("%Y-%m-%d %H:%M:%S")
 

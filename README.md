@@ -7,13 +7,88 @@
 ## 快速开始
 
 ```bash
+pip install -r requirements.txt
 python run_backend.py
 # 浏览器打开 http://localhost:8001   （局域网其他设备用 http://<本机IP>:8001）
 ```
 
+Windows 也可以直接双击 `start.bat`（会使用本机的 Store 版 Python，不用管 PATH）。
+
 后端同时提供网页和 API（同源、单端口）。数据库是项目根目录的 `family.db`（已加入 `.gitignore`，**含真实数据，不要提交**）；备份直接复制该文件。
 
-依赖：`pip install fastapi uvicorn bcrypt`（测试另需 `httpx`）。
+测试另需：`pip install -r requirements-dev.txt`。
+
+## 部署（Web 服务）
+
+### 方式一：本机 / 局域网
+
+```bash
+python run_backend.py
+```
+
+Windows 也可以直接双击 `start.bat`（会使用本机的 Store 版 Python）。
+
+- 本机：`http://127.0.0.1:8001`
+- 局域网其他设备：`http://<本机IP>:8001`
+- 首次启动自动创建 `family.db`；删掉它等于清空所有账号和数据
+
+### 方式二：Docker
+
+```bash
+cp .env.example .env          # 按需改端口、注册开关
+docker compose up -d --build
+docker compose logs -f
+```
+
+- 数据库在宿主机 `./data/family.db`，重建容器不丢
+- 停止：`docker compose down`
+- 默认端口 8001；想换端口改 `.env` 里的 `KINSHIP_PORT`
+
+### 环境变量
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `KINSHIP_DB` | `./family.db` | SQLite 文件路径 |
+| `KINSHIP_ALLOW_REGISTER` | `1` | 是否允许注册；公开部署时可设 `0` |
+| `KINSHIP_SESSION_DAYS` | `30` | 登录有效期（天） |
+| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8001` | `run_backend.py` 的监听地址与端口 |
+| `KINSHIP_CORS_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空=只允许同源 |
+
+### 演示账号（交作业 / 展示用）
+
+```bash
+python -m backend.seed_demo
+# 默认：demo / demo1234，含 4 个地点、8 个人物、7 条关系
+python -m backend.seed_demo --username demo --password 你的密码 --name 演示家族
+```
+
+重复执行不会覆盖已有账号；演示数据是虚构人物，不含真实信息。公开演示前记得改掉默认密码。
+
+### 备份与恢复
+
+```bash
+python -m backend.backup_db
+python -m backend.backup_db --out D:\backups
+```
+
+生成 `backups/family-YYYYmmdd-HHMMSS.db`，服务运行中也能安全备份。
+
+恢复：停服 → 用备份文件替换 `family.db` → 删除同目录 `family.db-wal` / `family.db-shm` → 再启动。
+
+### 上公网时
+
+- 用 Caddy / Nginx 反向代理并启用 HTTPS，只把 8001 暴露给反代：
+
+  ```caddyfile
+  kin.example.com {
+      reverse_proxy 127.0.0.1:8001
+  }
+  ```
+
+- 设 `KINSHIP_ALLOW_REGISTER=0` 关闭公开注册
+- 防火墙只开 80/443，不要直接映射 8001
+- SQLite 适合单机单进程；不要多个副本同时写同一个 `family.db`
+- 定期执行备份，并把备份文件放到另一块磁盘/另一台机器
 
 ## 使用
 
@@ -125,7 +200,7 @@ python run_backend.py
 
 测试：`node tests/kinship.test.js`（引擎 209 条断言）、`node tests/kinship-external.test.js`（relationship.js 主换算：词表对齐、直接关系、候选合并、截断保护、互称 67 条断言）、`node tests/region.test.js`（区域几何校验 20 条断言）、`node tests/geocode.test.js`（地名搜索合并/纠偏 40 条断言）、`node tests/tile.test.js`（瓦片层选项 17 条断言）、`node tests/secrets.test.js`（防止 key 被提交）、`node tests/actions.test.js`（事件委托一致性：无内联 handler、data-act 全覆盖 49 条断言）、`node tests/search.test.js`（搜索源配置与版本同步 40 条断言）、`node tests/searchflow.test.js`（搜索流程行为：分源超时/慢源征询/体检排序 8 条断言）、`node tests/places.test.js`（地点/称谓模型、起点固定第一人、旧数据迁移、合写称谓拆分 64 条断言）、`node tests/graphlayout.test.js`（族谱式关系图布局回归：先归一化再归类，含分世/夫妻相邻/父母下垂线/旁系绕行/关系字避让/同辈排行排序/地点分组大框/去兄弟姐妹横杆/按屏幕宽度换行 309 条断言）、`node tests/graphradial.test.js`（世代蛛网布局：圈层 = 辈分（一世最高）、父母在上/配偶在右/子女在下/兄弟姐妹在左、同圈不叠框、关系字不压框、缩放锚点数学、同址挂靠写真实关系、异地直系挂靠只影响布局、页面接线 2235 条断言），合计 3061 条断言。
 
-后端 API 测试：`python -m backend.test_api`（注册/登录/档案读写/version 乐观锁/分享码/只读权限/跨档案 id 隔离/导出）。用临时数据库，不会碰 `family.db`。
+后端 API 测试：`python -m backend.test_api`（注册/登录/档案读写/version 乐观锁/分享码/只读权限/跨档案 id 隔离/导出）。运维测试：`python -m backend.test_ops`（演示数据/健康检查/安全响应头/注册开关/在线备份）。都用临时数据库，不会碰 `family.db`。
 
 ## 协作约定（多人维护同一仓库）
 
@@ -158,8 +233,20 @@ kinship.js      称谓推算引擎（独立可用；含按称谓反推关系边�
 kinship-external.js  称谓主换算适配（BFS 找链后交给 relationship.js，本地只做候选集内正名/直接关系/未知词兜底）
 tilecache.js    瓦片落盘缓存 IndexedDB（独立模块，只依赖 config.js）
 config.js       配置（构建号/中心点/缩放/瓦片源/搜索源与 key/演示开关）
-backend/        后端（FastAPI + SQLite）：db.py 数据层 / auth.py 账号密码 / main.py 路由与静态托管 / test_api.py API 测试
+backend/        后端（FastAPI + SQLite）
+  config.py       环境变量开关（注册/会话/跨域）
+  db.py           数据层：建表/读写/version/旧库升级
+  auth.py         bcrypt 密码 + 随机 token
+  main.py         路由 + 静态托管 + 安全响应头
+  seed_demo.py    创建演示账号
+  backup_db.py    在线备份
+  test_api.py     API 测试
+  test_ops.py     运维脚本测试
 run_backend.py  启动后端（同时提供网页和 API）
+start.bat       Windows 一键启动
+requirements.txt / requirements-dev.txt  依赖
+Dockerfile / docker-compose.yml          容器部署
+.env.example    环境变量示例
 vendor/leaflet/ Leaflet 1.9.4（本地化，不依赖 CDN）
 vendor/relationship/ relationship.js v1.2.9（MIT，多跳称谓主换算词典，本地化）
 tests/          引擎测试

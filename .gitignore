@@ -14,6 +14,11 @@ family.db-wal
 family.db-shm
 *.db
 
+# 部署与运行产物
+.env
+data/
+backups/
+
 # Python
 __pycache__/
 *.pyc

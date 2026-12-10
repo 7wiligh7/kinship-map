@@ -1,0 +1,24 @@
+.git
+.gitignore
+.gitattributes
+.idea
+__pycache__/
+*.pyc
+*.pyo
+
+# 真实数据与备份绝不进镜像
+family.db
+family.db-wal
+family.db-shm
+data/
+backups/
+.env
+
+# 私有文档
+*.doc
+*.docx
+*.pdf
+
+# 测试与开发材料
+tests/
+*.md

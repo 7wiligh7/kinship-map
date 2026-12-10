@@ -1,0 +1,17 @@
+services:
+  kinmap:
+    build: .
+    image: kinship-map:1.10
+    container_name: kinmap
+    ports:
+      # 宿主机端口:容器端口（容器内固定 8001）
+      - "${KINSHIP_PORT:-8001}:8001"
+    volumes:
+      # 数据库落在宿主机 ./data，重建容器不丢数据
+      - ./data:/app/data
+    environment:
+      KINSHIP_DB: /app/data/family.db
+      KINSHIP_ALLOW_REGISTER: ${KINSHIP_ALLOW_REGISTER:-1}
+      KINSHIP_SESSION_DAYS: ${KINSHIP_SESSION_DAYS:-30}
+      KINSHIP_CORS_ORIGINS: ${KINSHIP_CORS_ORIGINS:-}
+    restart: unless-stopped
