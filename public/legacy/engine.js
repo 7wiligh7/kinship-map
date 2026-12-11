@@ -149,7 +149,6 @@ var KinGeo = (function () {
     }
 
     return {
-        cross: cross,
         convexHull: convexHull,
         padPolygon: padPolygon,
         pointInPolygon: pointInPolygon,

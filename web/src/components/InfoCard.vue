@@ -72,7 +72,6 @@ const place = computed(() => {
 
 const people = computed(() => (place.value ? place.value.people : []))
 const kinship = computed(() => computeKinship())
-const rootId = computed(() => (store.data ? Places.effectiveRootId(store.data) : null))
 
 const relations = computed(() => {
   if (!place.value || !store.data) return []

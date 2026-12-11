@@ -1,6 +1,6 @@
 // 亲属关系地图 — 地名搜索引擎（经典脚本，供 Vue 工作区使用）
 // 依赖全局：CONFIG、Geocode（geocode.js）、showDialog / toast / esc（由 Vue 注入）。
-var state = { _placeResults: null, _slowOk: false, _geoFails: {} };
+var state = { _slowOk: false, _geoFails: {} };
 
 var GEO_PROBE_KEY = 'kinmap_geo_probe';
 var GEO_PROBE_TTL = 24 * 60 * 60 * 1000;
@@ -460,14 +460,12 @@ function providerList() {
 
 var GeoSearch = {
     geocode: geocode,
-    providerList: providerList,
     probeSources: probeSources,
     geoProbeHtml: geoProbeHtml,
     geoProbeSave: geoProbeSave,
     reviveSources: reviveSources,
     geoKey: geoKey,
     geocodeAmap: geocodeAmap,
-    geocodeTianditu: geocodeTianditu,
-    state: state
+    geocodeTianditu: geocodeTianditu
 };
 if (typeof window !== 'undefined') window.GeoSearch = GeoSearch;

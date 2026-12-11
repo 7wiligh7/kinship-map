@@ -1,5 +1,5 @@
 // 区域几何校验测试：spanKmOf / polyAreaKm2 / regionInvalidReason
-// app.js 依赖浏览器全局（L、document、CONFIG），无法直接 require，
+// engine.js 依赖浏览器全局（L、CONFIG），无法直接 require，
 // 所以按名字把纯函数抽出来 eval，并用最小 L.latLngBounds 桩替代 Leaflet。
 // CONFIG 取自真实 config.js，测试阈值与运行时不脱节。
 

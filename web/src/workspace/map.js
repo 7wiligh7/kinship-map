@@ -3,7 +3,6 @@
 import { reactive } from 'vue'
 
 export const mapState = reactive({
-  ready: false,
   drawActive: false,
   addMode: false,
   drawSpan: '',
@@ -194,7 +193,6 @@ export function initMap(el, h) {
   window.addEventListener('resize', onViewportChange)
   window.addEventListener('orientationchange', onViewportChange)
   map._kinResize = onViewportChange
-  mapState.ready = true
   return map
 }
 
@@ -217,11 +215,6 @@ export function destroyMap() {
   draw.vertices = []
   draw.preview = null
   draw.vertexMarkers = []
-  mapState.ready = false
-}
-
-export function getMap() {
-  return map
 }
 
 export function activate() {
@@ -339,7 +332,7 @@ export function fitRegion(r) {
   syncTileBounds()
 }
 
-export function fitData(force) {
+function fitData(force) {
   if (!map) return
   const data = handlers.getData ? handlers.getData() : null
   const pts = []
@@ -700,10 +693,6 @@ export function finishDraw() {
     return
   }
   if (handlers.onRegionVertices) handlers.onRegionVertices(draw.vertices.slice())
-}
-
-export function drawVertexCount() {
-  return draw.vertices.length
 }
 
 /* ===== 定位 ===== */

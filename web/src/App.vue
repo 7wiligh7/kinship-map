@@ -342,7 +342,6 @@ onMounted(() => {
   window.showDialog = showDialog
   window.toast = toast
   window.esc = esc
-  window.kinmapShell = { openArchives, logout }
   bootstrap()
 })
 </script>

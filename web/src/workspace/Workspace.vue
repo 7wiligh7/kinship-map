@@ -34,7 +34,6 @@
       ref="sidebarRef"
       :open="sidebarOpen"
       :archive="store.archive"
-      :can-edit="store.canEdit"
       :save-status="store.saveStatus"
       :regions="regions"
       :active-region-id="store.data ? store.data.activeRegionId : null"
@@ -529,11 +528,6 @@ function closeCard() {
 
 function editOpenedPlace() {
   if (store.openPlaceId) openPlaceDialog(store.openPlaceId)
-}
-
-function addTitleToPlace() {
-  if (!store.openPlaceId) return
-  openPlaceDialog(store.openPlaceId, null, { blank: true })
 }
 
 function deletePerson(id) {

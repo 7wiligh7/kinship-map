@@ -1,6 +1,6 @@
 // 工作区数据层：档案加载、规范化、自动保存、演示数据、导入导出、对话框/提示。
 import { reactive } from 'vue'
-import { api, session } from '../api'
+import { api } from '../api'
 
 export const EGO_ID = '__self__'
 const DEMO_FLAG = 'kinmap_demo_done'
@@ -409,7 +409,6 @@ export function updateWsMeta(patch) {
     if (patch[k] != null) {
       body[k] = patch[k]
       store.archive[k] = patch[k]
-      if (Array.isArray(session.archives)) session.archives.forEach((a) => { if (a.id === pid) a[k] = patch[k] })
     }
   })
   if (!Object.keys(body).length) return

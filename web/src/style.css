@@ -517,7 +517,6 @@ button:focus-visible, [role="button"]:focus-visible {
 }
 
 .kin-main { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.kin-alias { font-size: 12px; color: #7a6a45; }
 
 /* 地点编辑器里的称谓条目表（一个条目 = 一个称谓）：
    同一行 称谓名 | 性别 | 年龄 | ×，
@@ -619,8 +618,6 @@ button:focus-visible, [role="button"]:focus-visible {
     border-radius: 8px;
     padding: 0 8px;
 }
-.kin-val.inexact { color: #666; font-weight: 400; background: #f0f0f0; }
-.kin-alias { font-size: 12px; color: #8a7a55; }
 .kin-none { color: #bbb; font-size: 12px; }
 .kin-gen { font-size: 12px; color: #b08a2e; margin-top: 2px; }
 /* 同龄不同辈警示：称呼看辈分不看年龄 */
@@ -1199,12 +1196,6 @@ body.readonly .ro-edit { display: none !important; }
     user-select: all;
 }
 
-.share-input {
-    background: #fff !important;
-    color: #333 !important;
-    border-color: #ddd !important;
-}
-
 .member-row {
     display: flex;
     align-items: center;
@@ -1415,15 +1406,6 @@ body.readonly .ro-edit { display: none !important; }
     background: rgba(250, 252, 255, 0.9);
 }
 
-
-/* 建档表单：位置搜索 */
-.ws-place-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.ws-place-row .btn-cancel { flex: none; }
-.ws-place-hint { font-size: 12px; color: #999; line-height: 1.4; }
-.ws-place-hint b { color: #2e7d32; }
-.ws-place-results { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; }
-.ws-place-results:empty { display: none; }
-.ws-place-results .place-item { text-align: left; }
 
 /* ===== 区域外预览提示条 =====
  * 搜索跳到当前区域外时出现（顶部中央，与绘制提示同槽位、不共存）；

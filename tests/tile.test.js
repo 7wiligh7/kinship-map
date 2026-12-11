@@ -1,6 +1,6 @@
 // 瓦片层选项测试：tileOpts 必须把 config.js 的 TILE 配置原样映射到 Leaflet 选项。
-// 目的：防止以后改 config 却忘了在 app.js 里接上（例如 MAX_NATIVE_ZOOM 形同虚设）。
-// app.js 依赖浏览器全局，这里只按名字抽出纯函数 tileOpts。
+// 目的：防止以后改 config 却忘了在 map.js 里接上（例如 MAX_NATIVE_ZOOM 形同虚设）。
+// map.js 依赖浏览器全局，这里只按名字抽出纯函数 tileOpts。
 
 var fs = require('fs');
 var path = require('path');

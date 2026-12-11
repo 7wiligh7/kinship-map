@@ -1,5 +1,5 @@
 // 关系图引擎：蛛网布局 + SVG 渲染 + 拖动/缩放/惯性/悬停高亮。
-import { computeKinship, effectiveRootId, personName } from './store'
+import { computeKinship, effectiveRootId } from './store'
 
 let graphView = null
 let body = null
@@ -134,7 +134,7 @@ function zoomGraphAt(px, py, factor, animate) {
   else setGraphView(t)
 }
 
-export function fitGraphView(animate) {
+function fitGraphView(animate) {
   if (!graphView) return
   const size = graphBodySize()
   if (!size.w || !size.h) return
@@ -470,12 +470,4 @@ export function destroyGraph() {
   stopGraphAnim()
   graphView = null
   body = null
-}
-
-export function nodePersonName(id) {
-  return personName(id)
-}
-
-export function resizeGraph() {
-  if (graphView) fitGraphView(false)
 }

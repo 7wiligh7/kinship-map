@@ -110,7 +110,6 @@ function load() {
   if (pl) {
     rows.value = rowsFromPeople(peopleAt(pl.id))
   } else if (props.initial && Array.isArray(props.initial.entries)) {
-    seq++
     rows.value = props.initial.entries.filter((e) => e && e.name).map((e) => {
       seq++
       return { key: 'row_' + seq, id: null, name: e.name, gender: e.gender || '', age: e.age == null ? '' : String(e.age) }

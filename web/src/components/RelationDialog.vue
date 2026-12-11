@@ -43,7 +43,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { effectiveRootId, findPerson, peopleAt, store, toast } from '../workspace/store'
+import { findPerson, peopleAt, store, toast } from '../workspace/store'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -162,7 +162,4 @@ function save() {
   emit('saved', { editing: wasEditing })
   toast(wasEditing ? '已修改关系' : '已添加关系')
 }
-
-// 供父组件在「补齐关系网」后无需操作
-defineExpose({ rootId: effectiveRootId })
 </script>

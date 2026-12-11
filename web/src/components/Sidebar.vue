@@ -93,7 +93,6 @@ import { mapState } from '../workspace/map'
 const props = defineProps({
   open: { type: Boolean, default: false },
   archive: { type: Object, default: null },
-  canEdit: { type: Boolean, default: true },
   saveStatus: { type: String, default: '' },
   regions: { type: Array, default: () => [] },
   activeRegionId: { type: String, default: null },

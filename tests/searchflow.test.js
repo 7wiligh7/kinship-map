@@ -13,7 +13,7 @@ var cfgSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'config.js'), '
 var pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.log('FAIL: ' + msg); } }
 
-/* 从 app.js 里按函数名抽源码（含配对花括号） */
+/* 从 geo.js 里按函数名抽源码（含配对花括号） */
 function extract(name) {
     var start = appSrc.indexOf('function ' + name + '(');
     if (start < 0) throw new Error('找不到函数 ' + name);
