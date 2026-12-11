@@ -1513,3 +1513,43 @@ body.readonly .ro-edit { display: none !important; }
 .dialog-buttons button:hover { background: #e4e4e4; }
 .dialog-buttons button.primary { background: #4caf50; color: white; }
 .dialog-buttons button.primary:hover { background: #43a047; }
+
+/* ===== 数据一览（地点 / 称谓条目 / 关系列表） ===== */
+.data-modal .modal-content.data-content {
+    max-width: 900px;
+    width: min(92vw, 900px);
+    max-height: 86vh;
+    display: flex;
+    flex-direction: column;
+}
+.data-counts { font-size: 12px; color: #888; font-weight: 400; }
+.data-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.data-tabs button {
+    padding: 7px 14px;
+    border: 1px solid #ddd;
+    background: #f5f5f5;
+    color: #555;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+}
+.data-tabs button.active { background: #2b6cb0; color: #fff; border-color: #2b6cb0; }
+.data-search { margin-bottom: 10px; }
+.data-table-wrap { overflow: auto; flex: 1; min-height: 160px; border: 1px solid #eee; border-radius: 8px; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #eee;
+    text-align: left;
+    vertical-align: middle;
+}
+.data-table th { position: sticky; top: 0; background: #fafafa; color: #666; font-weight: 600; z-index: 1; }
+.data-table tr:last-child td { border-bottom: none; }
+.data-sub { display: block; font-size: 11px; color: #999; margin-top: 2px; }
+.data-empty { text-align: center; color: #999; padding: 24px !important; }
+.data-actions { white-space: nowrap; }
+.data-actions .rel-btn { margin-right: 4px; }
+@media (max-width: 640px) {
+    .data-modal .modal-content.data-content { width: 96vw; }
+    .data-table th, .data-table td { padding: 6px; font-size: 12px; }
+}

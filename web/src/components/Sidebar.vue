@@ -10,6 +10,7 @@
       <span class="ws-bar-name">{{ archive ? archive.name : '档案' }}</span>
       <span class="save-status" :class="saveStatus">{{ saveText }}</span>
       <button type="button" class="ws-bar-switch" @click="$emit('switch-archive')">切换</button>
+      <button v-if="archive && archive.is_owner" type="button" class="ws-bar-switch ws-bar-setting" title="档案设置" @click="$emit('archive-settings')">⚙</button>
     </div>
 
     <div class="region-box">
@@ -57,6 +58,10 @@
         <span class="menu-icon" aria-hidden="true">👥</span>
         <span class="menu-text">人物关系图</span>
       </button>
+      <button type="button" class="menu-item" @click="$emit('data-panel')">
+        <span class="menu-icon" aria-hidden="true">📋</span>
+        <span class="menu-text">数据一览</span>
+      </button>
       <button type="button" class="menu-item ro-edit" @click="$emit('import')">
         <span class="menu-icon" aria-hidden="true">📥</span>
         <span class="menu-text">导入数据</span>
@@ -100,8 +105,8 @@ const props = defineProps({
 })
 
 defineEmits([
-  'close', 'switch-archive', 'share', 'logout', 'add-place', 'graph',
-  'import', 'export', 'clear-all', 'switch-region', 'delete-region', 'draw', 'offline', 'fly',
+  'close', 'switch-archive', 'archive-settings', 'share', 'logout', 'add-place', 'graph',
+  'data-panel', 'import', 'export', 'clear-all', 'switch-region', 'delete-region', 'draw', 'offline', 'fly',
 ])
 
 const placeSearch = ref(null)

@@ -40,10 +40,12 @@
       :user="session.user"
       @close="sidebarOpen = false"
       @switch-archive="switchArchive"
+      @archive-settings="openArchiveSettings"
       @share="requestShare"
       @logout="doLogout"
       @add-place="requestAddPlace"
       @graph="openGraph"
+      @data-panel="dataPanelOpen = true"
       @import="triggerImport"
       @export="exportData"
       @clear-all="clearAllData"
@@ -103,6 +105,18 @@
       @node="onGraphNode"
     />
 
+    <DataPanel
+      v-if="dataPanelOpen"
+      @close="dataPanelOpen = false"
+      @locate-place="panelLocatePlace"
+      @edit-place="panelEditPlace"
+      @delete-place="panelDeletePlace"
+      @jump="panelJump"
+      @delete-person="panelDeletePerson"
+      @edit-relation="panelEditRelation"
+      @delete-relation="panelDeleteRelation"
+    />
+
     <DialogHost />
     <KeySettings v-if="store.keySettings.open" />
     <OfflineDialog v-if="offlinePlanData" :plan="offlinePlanData" @close="offlinePlanData = null" />
@@ -121,6 +135,7 @@ import PlaceDialog from '../components/PlaceDialog.vue'
 import RelationDialog from '../components/RelationDialog.vue'
 import InfoCard from '../components/InfoCard.vue'
 import GraphPanel from '../components/GraphPanel.vue'
+import DataPanel from '../components/DataPanel.vue'
 import DialogHost from '../components/DialogHost.vue'
 import KeySettings from '../components/KeySettings.vue'
 import OfflineDialog from '../components/OfflineDialog.vue'
@@ -128,7 +143,7 @@ import Toast from '../components/Toast.vue'
 import {
   store, toast, showDialog, canEditNow, findPlace, findPerson, peopleAt,
   saveData, flushSave, markUserModified, clearDemo, clearAll, exportData, importFile,
-  hasPendingSave, pendingSavePromise, effectiveRootId, EGO_ID,
+  hasPendingSave, pendingSavePromise, effectiveRootId, EGO_ID, updateWsMeta,
 } from '../workspace/store'
 import * as mapApi from '../workspace/map'
 import { mapState } from '../workspace/map'
@@ -140,6 +155,7 @@ const sidebarRef = ref(null)
 const importEl = ref(null)
 const sidebarOpen = ref(false)
 const graphOpen = ref(false)
+const dataPanelOpen = ref(false)
 const offlinePlanData = ref(null)
 const ctx = reactive({ show: false, x: 0, y: 0, id: null })
 const placeDlg = reactive({ open: false, placeId: null, lat: null, lng: null, startBlank: false, initial: null })
@@ -207,6 +223,33 @@ function switchArchive() {
 
 function doLogout() {
   pendingSavePromise().then(() => emit('logout'))
+}
+
+function openArchiveSettings() {
+  if (!store.archive) return
+  const emojis = ['🏡', '👨‍👩‍👧', '🌳', '🏠', '👨‍👦', '🌸']
+  showDialog({
+    title: '档案设置',
+    message: '修改当前档案的名称和图标。',
+    input: { value: store.archive.name || '', placeholder: '档案名', maxlength: 20, label: '名称' },
+    select: {
+      value: store.archive.emoji || emojis[0],
+      options: emojis.map((e) => ({ value: e, label: e })),
+      label: '图标',
+    },
+    buttons: [
+      { label: '取消', cls: 'btn-cancel' },
+      {
+        label: '保存',
+        cls: 'btn-confirm',
+        onClick: (v) => {
+          const name = (v.input || '').trim() || '我的档案'
+          updateWsMeta({ name, emoji: v.select || emojis[0] })
+          toast('档案信息已保存')
+        },
+      },
+    ],
+  })
 }
 
 function requestShare() {
@@ -589,6 +632,46 @@ function deleteRelation(index) {
   store.data.relations.splice(index, 1)
   saveData()
   mapApi.renderAll(store.data, { fit: false })
+}
+
+/* ===== 数据一览 ===== */
+
+function panelLocatePlace(id) {
+  const pl = findPlace(id)
+  if (!pl) return
+  dataPanelOpen.value = false
+  openCard(id)
+  mapApi.flyToPlace(pl)
+}
+
+function panelEditPlace(id) {
+  dataPanelOpen.value = false
+  openPlaceDialog(id)
+}
+
+function panelDeletePlace(id) {
+  dataPanelOpen.value = false
+  deletePlace(id)
+}
+
+function panelJump(id) {
+  dataPanelOpen.value = false
+  jumpToPerson(id)
+}
+
+function panelDeletePerson(id) {
+  dataPanelOpen.value = false
+  deletePerson(id)
+}
+
+function panelEditRelation(idx) {
+  dataPanelOpen.value = false
+  openRelation(idx)
+}
+
+function panelDeleteRelation(idx) {
+  dataPanelOpen.value = false
+  deleteRelation(idx)
 }
 
 /* ===== 关系图 ===== */
