@@ -6,15 +6,29 @@
 
 ## 快速开始
 
+Windows 直接双击 `start.bat`：
+
+```bat
+start.bat
+```
+
+它会自动定位本机 Python、检查 `dist`（缺了就先 `npm install` + `npm run build`），并监听 **0.0.0.0:8000**。浏览器打开：
+
+```
+http://localhost:8000
+http://<本机局域网IP>:8000     （其他设备）
+```
+
+> 本机 PATH 里的 `python` 是 Microsoft Store 占位符（运行会静默退出），请用 `start.bat`，或使用完整路径的 Python 可执行文件。
+
+Linux / macOS 或 Python 已正确安装时，也可以手动部署：
+
 ```bash
 npm install
 npm run build
 pip install -r requirements.txt
-python run_backend.py
-# 浏览器打开 http://localhost:8000   （局域网其他设备用 http://<本机IP>:8000）
+python run_backend.py          # 默认 0.0.0.0:8000
 ```
-
-Windows 也可以直接双击 `start.bat`（发现 `dist` 不存在会自动 `npm install` + `npm run build`，并使用本机的 Store 版 Python）。
 
 后端同时提供构建后的网页和 API（同源、单端口）。数据库是项目根目录 `family.db`（已加入 `.gitignore`，**含真实数据，不要提交**）；备份直接复制该文件。
 
@@ -23,8 +37,8 @@ Windows 也可以直接双击 `start.bat`（发现 `dist` 不存在会自动 `np
 ### 开发模式（改前端不用每次 build）
 
 ```bash
-# 终端 1：API
-python run_backend.py
+# 终端 1：API（Windows 用 start.bat --reload）
+python run_backend.py --reload
 
 # 终端 2：Vite 开发服务器（自动把 /api 代理到 8000）
 npm run dev
