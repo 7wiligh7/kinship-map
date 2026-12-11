@@ -2,10 +2,10 @@
 // 1) 直接关系保留用户选的类型；2) 多跳称谓交给 relationship.js；
 // 3) 本地正名只在关系库候选集内优先；4) 拦住「孙子的堂兄弟→孙子」这类截断。
 var path = require('path');
-require(path.join(__dirname, '..', 'kinship.js'));
+require(path.join(__dirname, '..', 'public', 'legacy', 'kinship.js'));
 var K = globalThis.Kinship;
-global.relationship = require(path.join(__dirname, '..', 'vendor', 'relationship', 'relationship.min.js'));
-var Bridge = require(path.join(__dirname, '..', 'kinship-external.js'));
+global.relationship = require(path.join(__dirname, '..', 'public', 'legacy', 'vendor', 'relationship', 'relationship.min.js'));
+var Bridge = require(path.join(__dirname, '..', 'public', 'legacy', 'kinship-external.js'));
 
 var pass = 0, fail = 0;
 function ok(cond, msg) {

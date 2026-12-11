@@ -1,4 +1,16 @@
-# 亲属关系地图 — 生产镜像（FastAPI + SQLite + 静态前端）
+# 第一阶段：构建 Vue 前端
+FROM node:24-alpine AS frontend
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY index.html vite.config.mjs ./
+COPY web ./web
+COPY public ./public
+RUN npm run build
+
+# 第二阶段：Python + FastAPI，托管 dist 和 API
 FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,7 +24,9 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY backend ./backend
+COPY run_backend.py ./
+COPY --from=frontend /app/dist ./dist
 RUN mkdir -p /app/data
 
 EXPOSE 8001

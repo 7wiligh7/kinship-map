@@ -22,3 +22,7 @@ backups/
 # 测试与开发材料
 tests/
 *.md
+
+# 前端依赖与构建结果（构建阶段会重新生成）
+node_modules/
+dist/

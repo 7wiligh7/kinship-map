@@ -574,6 +574,10 @@ function renderStartup() {
 
 function showStartup() {
     toggleSidebarIfOpen();
+    if (window.kinmapShell && window.kinmapShell.openArchives) {
+        window.kinmapShell.openArchives();
+        return;
+    }
     if (!isLoggedIn()) { showAuth(); return; }
     apiState.forceList = true;
     showArchiveView();
@@ -778,7 +782,8 @@ function enterWorkspace(id) {
         var splitN = Places.splitHandFilledTitles(state.data);
         if (splitN) saveData();
         resetWorkspaceUI();
-        document.getElementById('startup').classList.add('hidden');
+        if (window.kinmapShell && window.kinmapShell.hide) window.kinmapShell.hide();
+        else document.getElementById('startup').classList.add('hidden');
         document.getElementById('wsBarEmoji').textContent = ws.emoji || '🏡';
         document.getElementById('wsBarName').textContent = ws.name || '档案';
         var accEl = document.getElementById('accountName');
@@ -798,9 +803,9 @@ function enterWorkspace(id) {
         syncTileBounds(); /* 视野就位后再建瓦片层：首屏不浪费一屏瓦片 */
         if (splitN) toast('已把手填称谓拆成 ' + splitN + ' 个独立称谓条目（性别/年龄请在「编辑地点」补填）', 4500);
     }).catch(function (e) {
-        if (e.status === 401) return;
-        toast('打开档案失败：' + e.message);
+        if (e.status !== 401) toast('打开档案失败：' + e.message);
         showStartup();
+        throw e;
     });
 }
 
@@ -4081,6 +4086,8 @@ function boot() {
     try {
         document.title = '亲属关系地图 · 构建 ' + (CONFIG.BUILD || '?');
     } catch (e) {}
+    // Vue 外壳负责登录/档案；旧 boot 不再抢启动流程
+    if (window.KINMAP_VUE_SHELL) return;
     if (!isLoggedIn()) {
         showAuth();
         return;
@@ -4237,7 +4244,8 @@ window.addEventListener('beforeunload', function (e) {
         e.returnValue = '';
     }
 });
-document.getElementById('wsPlaceInput').addEventListener('keydown', function (e) {
+var wsPlaceInput = document.getElementById('wsPlaceInput');
+if (wsPlaceInput) wsPlaceInput.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') searchNewWsPlace();
 });
 document.getElementById('placeInput').addEventListener('keydown', function (e) {

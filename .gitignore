@@ -19,6 +19,10 @@ family.db-shm
 data/
 backups/
 
+# 前端依赖与构建产物
+node_modules/
+dist/
+
 # Python
 __pycache__/
 *.pyc

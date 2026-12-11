@@ -7,7 +7,7 @@ var path = require('path');
 var root = path.join(__dirname, '..');
 
 var html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-var appSrc = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+var appSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'app.js'), 'utf8');
 
 var pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.log('FAIL: ' + msg); } }
@@ -48,7 +48,10 @@ try { new Function(appSrc); pass++; } catch (e) { fail++; console.log('FAIL: app
 // 4) index.html 引用的脚本都存在
 var srcRe = /<script[^>]*src="([^"?]+)/g;
 while ((m = srcRe.exec(html))) {
-    ok(fs.existsSync(path.join(root, m[1])), '脚本不存在: ' + m[1]);
+    var rel = m[1];
+    if (rel.indexOf('/legacy/') === 0) rel = 'public/legacy/' + rel.slice('/legacy/'.length);
+    else if (rel.charAt(0) === '/') rel = rel.slice(1);
+    ok(fs.existsSync(path.join(root, rel)), '脚本不存在: ' + m[1]);
 }
 
 // 5) 关系表单选人：默认只当前地点的人，另有跨地点入口可追加其它地点

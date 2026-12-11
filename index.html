@@ -7,66 +7,17 @@
     <meta name="theme-color" content="#2b6cb0">
     <title>亲属关系地图</title>
     <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🗺️</text></svg>">
-    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=1.10" />
+    <link rel="stylesheet" href="/legacy/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="/legacy/style.css" />
 
     <!-- 瓦片源预连接：提前完成 DNS + TLS，首屏少等 100~300ms -->
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
     <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
     <!-- defer：不阻塞首屏渲染；defer 保持相对顺序，Leaflet 仍先于业务脚本执行 -->
-    <script defer src="vendor/leaflet/leaflet.js"></script>
+    <script defer src="/legacy/vendor/leaflet/leaflet.js"></script>
 </head>
 <body>
-    <div class="startup" id="startup">
-        <div class="startup-box">
-            <div class="startup-logo">🗺️ 亲属关系地图</div>
-
-            <!-- 登录 / 注册 -->
-            <div id="authView">
-                <div class="startup-sub" id="authSub">登录后使用你的档案</div>
-                <input class="ws-input" id="authUser" placeholder="用户名" maxlength="32" autocomplete="username" />
-                <input class="ws-input" id="authPass" type="password" placeholder="密码（至少 6 位）" maxlength="128" autocomplete="current-password" />
-                <div class="auth-error" id="authError"></div>
-                <div class="ws-form-btns">
-                    <button type="button" class="btn-confirm" id="authSubmit" data-act="authSubmit">登录</button>
-                </div>
-                <button type="button" class="auth-switch" id="authSwitch" data-act="authSwitch">没有账号？注册</button>
-            </div>
-
-            <!-- 档案选择 -->
-            <div id="wsView" style="display:none">
-            <div class="ws-user-bar">
-                <span class="ws-user-name">👤 <b id="wsUserName">-</b></span>
-                <button type="button" class="ws-logout" data-act="logout">退出登录</button>
-            </div>
-            <div class="startup-sub">选择档案进入</div>
-            <div class="ws-list" id="wsList"></div>
-            <div class="ws-create-form" id="wsCreateForm" style="display:none">
-                <input class="ws-input" id="wsNameInput" placeholder="档案名（如：我们家）" maxlength="20" />
-                <input class="ws-input" id="wsPlaceInput" placeholder="主要居住地（可选，如：李家村）" maxlength="30" />
-                <div class="ws-place-row">
-                    <button type="button" class="btn-cancel" data-act="searchNewWsPlace">搜索位置</button>
-                    <span class="ws-place-hint" id="wsPlaceHint">选好后进地图会定位到那里，不会自动建区</span>
-                </div>
-                <div class="ws-place-results" id="wsPlaceResults"></div>
-                <div class="ws-emoji-row">
-                    <button type="button" class="ws-emoji picked" data-act="pickEmoji" data-e="🏡">🏡</button>
-                    <button type="button" class="ws-emoji" data-act="pickEmoji" data-e="👨‍👩‍👧">👨‍👩‍👧</button>
-                    <button type="button" class="ws-emoji" data-act="pickEmoji" data-e="🌳">🌳</button>
-                    <button type="button" class="ws-emoji" data-act="pickEmoji" data-e="🏠">🏠</button>
-                    <button type="button" class="ws-emoji" data-act="pickEmoji" data-e="👨‍👦">👨‍👦</button>
-                    <button type="button" class="ws-emoji" data-act="pickEmoji" data-e="🌸">🌸</button>
-                </div>
-                <div class="ws-form-btns">
-                    <button type="button" class="btn-cancel" data-act="hideCreateForm">取消</button>
-                    <button type="button" class="btn-confirm" data-act="createWorkspace">创建</button>
-                </div>
-            </div>
-            <button type="button" class="ws-new-btn" id="wsNewBtn" data-act="showCreateForm">＋ 新建档案</button>
-            <button type="button" class="ws-new-btn ws-join-btn" id="wsJoinBtn" data-act="openRedeem">🔗 用分享码加入</button>
-            </div>
-        </div>
-    </div>
+    <div id="startup"></div>
 
     <div class="container">
         <div id="map"></div>
@@ -288,15 +239,18 @@
         <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
     </div>
 
-    <!-- defer 保持相对顺序；事件均经 app.js 的事件委托分发（见 ACTIONS），无内联 handler -->
-    <script defer src="config.js?v=1.10"></script>
-    <script defer src="geocode.js?v=1.21"></script>
-    <script defer src="vendor/relationship/relationship.min.js?v=1.10"></script>
-    <script defer src="kinship.js?v=1.10"></script>
-    <script defer src="kinship-external.js?v=1.10"></script>
-    <script defer src="tilecache.js?v=1.10"></script>
-    <script defer src="places.js?v=1.10"></script>
-    <script defer src="graphlayout.js?v=1.10"></script>
-    <script defer src="app.js?v=1.10"></script>
+    <!-- 旧地图工作区引擎（public/legacy，原样加载；Vue 负责账号/档案层） -->
+    <script>window.KINMAP_VUE_SHELL = true;</script>
+    <script defer src="/legacy/config.js"></script>
+    <script defer src="/legacy/geocode.js"></script>
+    <script defer src="/legacy/vendor/relationship/relationship.min.js"></script>
+    <script defer src="/legacy/kinship.js"></script>
+    <script defer src="/legacy/kinship-external.js"></script>
+    <script defer src="/legacy/tilecache.js"></script>
+    <script defer src="/legacy/places.js"></script>
+    <script defer src="/legacy/graphlayout.js"></script>
+    <script defer src="/legacy/app.js"></script>
+    <!-- Vue 3 入口（Vite 构建） -->
+    <script type="module" src="/web/src/main.js"></script>
 </body>
 </html>

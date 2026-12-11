@@ -1,9 +1,9 @@
 // 蛛网/放射关系图（GraphLayout.radial）测试：
 // 中心为「我」、圈层 = 关系步数、同圈不叠框、关系字不叠、缩放锚点正确。
 var path = require('path');
-require(path.join(__dirname, '..', 'kinship.js'));
+require(path.join(__dirname, '..', 'public', 'legacy', 'kinship.js'));
 var Kinship = globalThis.Kinship;
-var GraphLayout = require(path.join(__dirname, '..', 'graphlayout.js'));
+var GraphLayout = require(path.join(__dirname, '..', 'public', 'legacy', 'graphlayout.js'));
 
 var pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.log('FAIL: ' + msg); } }
@@ -249,7 +249,7 @@ ok(GraphLayout.zoomTransform(view, 0, 0, 0.0001, 0.2, 4).scale === 0.2, '缩小�
 
 /* ---------- 6. 页面接线：默认用蛛网布局，并支持拖动/滚轮/双指缩放 ---------- */
 var fs = require('fs');
-var appSrc = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+var appSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'legacy', 'app.js'), 'utf8');
 ok(/GraphLayout\.radial\(/.test(appSrc), '关系图应使用蛛网布局 GraphLayout.radial');
 ok(/data-gzoom=/.test(appSrc), '关系图应提供放大/缩小/适应按钮');
 ok(/addEventListener\('wheel'/.test(appSrc), '关系图应支持滚轮缩放');

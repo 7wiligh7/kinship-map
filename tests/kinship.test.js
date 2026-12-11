@@ -1,4 +1,4 @@
-require(require('path').join(__dirname, '..', 'kinship.js'));
+require(require('path').join(__dirname, '..', 'public', 'legacy', 'kinship.js'));
 
 var K = globalThis.Kinship;
 var pass = 0, fail = 0;

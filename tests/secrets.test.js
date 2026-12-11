@@ -11,8 +11,10 @@ var root = path.join(__dirname, '..');
 
 // 参与检查的仓库文件（不含 vendor/、data/、二进制）
 var FILES = [
-    'config.js', 'app.js', 'geocode.js', 'kinship.js',
-    'index.html', 'style.css', 'README.md',
+    'public/legacy/config.js', 'public/legacy/app.js',
+    'public/legacy/geocode.js', 'public/legacy/kinship.js',
+    'index.html', 'public/legacy/style.css', 'README.md',
+    'web/src/App.vue', 'web/src/api.js', 'web/src/main.js',
     'tests/tile.test.js', 'tests/region.test.js',
     'tests/geocode.test.js', 'tests/kinship.test.js'
 ];
@@ -44,7 +46,7 @@ FILES.forEach(function (rel) {
 });
 
 // config.js 里的两个 key 必须是空字符串
-var cfg = fs.readFileSync(path.join(root, 'config.js'), 'utf8');
+var cfg = fs.readFileSync(path.join(root, 'public', 'legacy', 'config.js'), 'utf8');
 ok(/AMAP_KEY:\s*''/.test(cfg), "config.js 的 AMAP_KEY 必须是 ''");
 ok(/TIANDITU_KEY:\s*''/.test(cfg), "config.js 的 TIANDITU_KEY 必须是 ''");
 

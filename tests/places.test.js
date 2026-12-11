@@ -1,7 +1,7 @@
 // 地点/人物数据模型测试（places.js，纯函数）
 // 重点验证：旧格式迁移不丢数据、人物挂在地点下、跨地点关系可用、删除级联正确。
 var path = require('path');
-var Places = require(path.join(__dirname, '..', 'places.js'));
+var Places = require(path.join(__dirname, '..', 'public', 'legacy', 'places.js'));
 
 var pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.log('FAIL: ' + msg); } }
@@ -178,7 +178,7 @@ ok(d10c.persons.filter(function (p) { return p.id === 'y1'; })[0].titles.length 
 
 /* ---------- 11. 导出/导入往返：places 必须一起走，否则地点名与坐标丢失 ---------- */
 var fs = require('fs');
-var appSrc = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+var appSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'legacy', 'app.js'), 'utf8');
 ok(/places:\s*state\.data\.places/.test(appSrc), '导出数据必须带 places（地点名/坐标）');
 ok(!/rootId:\s*state\.data\.rootId/.test(appSrc), '导出数据不再带 rootId（不再支持手动标记「我」）');
 var d11 = Places.normalize({

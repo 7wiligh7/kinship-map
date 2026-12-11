@@ -2,31 +2,50 @@
 
 在卫星地图上标注亲属的家，自动推算任意人对「我」的称呼。解决春节走亲戚「不知道怎么叫」的问题。
 
-纯前端界面：HTML + CSS + 原生 JavaScript + Leaflet，无框架、无前端构建；后端 FastAPI + SQLite 负责账号、数据存储与局域网共享。
+前端：Vue 3 + Vite + Leaflet；后端 FastAPI + SQLite 负责账号、数据存储与局域网共享。
 
 ## 快速开始
 
 ```bash
+npm install
+npm run build
 pip install -r requirements.txt
 python run_backend.py
 # 浏览器打开 http://localhost:8001   （局域网其他设备用 http://<本机IP>:8001）
 ```
 
-Windows 也可以直接双击 `start.bat`（会使用本机的 Store 版 Python，不用管 PATH）。
+Windows 也可以直接双击 `start.bat`（发现 `dist` 不存在会自动 `npm install` + `npm run build`，并使用本机的 Store 版 Python）。
 
-后端同时提供网页和 API（同源、单端口）。数据库是项目根目录的 `family.db`（已加入 `.gitignore`，**含真实数据，不要提交**）；备份直接复制该文件。
+后端同时提供构建后的网页和 API（同源、单端口）。数据库是项目根目录 `family.db`（已加入 `.gitignore`，**含真实数据，不要提交**）；备份直接复制该文件。
 
 测试另需：`pip install -r requirements-dev.txt`。
+
+### 开发模式（改前端不用每次 build）
+
+```bash
+# 终端 1：API
+python run_backend.py
+
+# 终端 2：Vite 开发服务器（自动把 /api 代理到 8001）
+npm run dev
+# 打开 http://localhost:5173
+```
+
+改完前端后执行 `npm run build`，再让 FastAPI 服务 `dist/`。
+
+**前端架构**：`web/src`（Vue 3）负责登录/注册、档案列表、新建/删除、分享码入口；`public/legacy` 保存地图/关系图引擎与工作区，后续继续拆成 Vue 组件。
 
 ## 部署（Web 服务）
 
 ### 方式一：本机 / 局域网
 
 ```bash
+npm install
+npm run build
 python run_backend.py
 ```
 
-Windows 也可以直接双击 `start.bat`（会使用本机的 Store 版 Python）。
+Windows 也可以直接双击 `start.bat`（会自动构建缺失的 `dist`）。
 
 - 本机：`http://127.0.0.1:8001`
 - 局域网其他设备：`http://<本机IP>:8001`
@@ -192,11 +211,11 @@ python -m backend.backup_db --out D:\backups
 ### 与 relationship.js 的对比和接入
 
 - **定位不同**：本项目 `kinship.js` 以「自己家族的人物关系图」为输入，从「我」出发 BFS 推算，称谓受家族里实际性别/排行/名字影响；[mumuy/relationship](https://github.com/mumuy/relationship) 以「A 的 B 的 C」关系链为输入，是通用称谓词典/计算器，不存人物、不画关系图。
-- **主换算引擎**：`vendor/relationship/relationship.min.js`（v1.2.9，MIT）负责多跳称谓换算；本项目负责沿人物关系图 BFS 找出「我 → 对方」的完整关系链，并把 relationship.js 的口语/排行词（爸爸、叔叔、姑妈、堂哥、伯公、姑奶奶）经 `CANON` 映射回本项目正名（父亲、叔父、姑姑、堂兄弟、伯祖、姑祖母）。
+- **主换算引擎**：`public/legacy/vendor/relationship/relationship.min.js`（v1.2.9，MIT）负责多跳称谓换算；本项目负责沿人物关系图 BFS 找出「我 → 对方」的完整关系链，并把 relationship.js 的口语/排行词（爸爸、叔叔、姑妈、堂哥、伯公、姑奶奶）经 `CANON` 映射回本项目正名（父亲、叔父、姑姑、堂兄弟、伯祖、姑祖母）。
 - **本地规则只做三件事**：① 第一跳直接关系用用户明确选择的类型，不换算；② relationship.js 的候选集里如果有本地正名，优先本地家族叫法；③ relationship.js 不认识的词（如「表亲」）或会截断的链，回退本地路径称谓。多候选用 `/` 合并（堂伯/堂叔、伯父/叔父），哥哥/弟弟、姐姐/妹妹成对时合并为兄弟/姐妹。
 - **截断保护**：relationship.js 对少数链会截断（如「孙子的堂兄弟」只给「孙子」），`kinship-external.js` 对比「完整链」和「去掉最后一个词的前缀链」：两条相同且最后一个词本身不等价时判为截断，保留原路径。
 - **效果**：`哥哥的哥哥` → 哥哥、`父亲的堂兄弟` → 堂伯/堂叔、`堂兄弟的儿子` → 堂侄、`父亲的儿子的儿子` → 侄子；`孙子的堂兄弟` 仍显示路径，不会被错误截断。
-- **授权**：relationship.js 为 MIT，许可证见 `vendor/relationship/LICENSE`。
+- **授权**：relationship.js 为 MIT，许可证见 `public/legacy/vendor/relationship/LICENSE`。
 
 测试：`node tests/kinship.test.js`（引擎 209 条断言）、`node tests/kinship-external.test.js`（relationship.js 主换算：词表对齐、直接关系、候选合并、截断保护、互称 67 条断言）、`node tests/region.test.js`（区域几何校验 20 条断言）、`node tests/geocode.test.js`（地名搜索合并/纠偏 40 条断言）、`node tests/tile.test.js`（瓦片层选项 17 条断言）、`node tests/secrets.test.js`（防止 key 被提交）、`node tests/actions.test.js`（事件委托一致性：无内联 handler、data-act 全覆盖 49 条断言）、`node tests/search.test.js`（搜索源配置与版本同步 40 条断言）、`node tests/searchflow.test.js`（搜索流程行为：分源超时/慢源征询/体检排序 8 条断言）、`node tests/places.test.js`（地点/称谓模型、起点固定第一人、旧数据迁移、合写称谓拆分 64 条断言）、`node tests/graphlayout.test.js`（族谱式关系图布局回归：先归一化再归类，含分世/夫妻相邻/父母下垂线/旁系绕行/关系字避让/同辈排行排序/地点分组大框/去兄弟姐妹横杆/按屏幕宽度换行 309 条断言）、`node tests/graphradial.test.js`（世代蛛网布局：圈层 = 辈分（一世最高）、父母在上/配偶在右/子女在下/兄弟姐妹在左、同圈不叠框、关系字不压框、缩放锚点数学、同址挂靠写真实关系、异地直系挂靠只影响布局、页面接线 2235 条断言），合计 3061 条断言。
 
@@ -204,13 +223,13 @@ python -m backend.backup_db --out D:\backups
 
 ## 协作约定（多人维护同一仓库）
 
-- **不要轻易迭代版本**：版本号不为每次小改动递增。`BUILD`/`?v=`/页脚只在**一个大版本完成**时才更新一次。
+- **不要轻易迭代版本**：版本号不为每次小改动递增。`BUILD`/页脚只在**一个大版本完成**时才更新一次。
 - **大版本 + 小分支**：一个大版本下，各人在自己的小分支/工作区里协作调试；小修小补不单独升版本。
 - **功能做完合并为一个提交**：一个功能/大版本调试完成后，把这段的零散提交合并成**一个大版本提交**再并入主分支，不留一串碎片提交。历史里被舍弃功能的中间提交也一并合并掉，只保留最终代码状态。
-- **构建号只有一处真值**：`config.js` 的 `BUILD`。一个大版本收尾时同步 `index.html` 里**所有** `script`/`link` 的 `?v=` 参数与页脚文案（未改动的文件保持旧指纹，例如 `geocode.js`）。
-- **合并冲突多半是版本号**：双方都改了 `BUILD`/`?v=`/页脚文案。解法是取**更高的那个**版本号，页脚把双方本次特性都写进去，别丢掉对方的功能描述。
+- **构建号只有一处真值**：`public/legacy/config.js` 的 `BUILD`。一个大版本收尾时同步页脚文案；静态资源指纹由 Vite 自动哈希，不再手写 `?v=`。
+- **合并冲突多半是版本号**：双方都改了 `BUILD`/页脚文案。解法是取**更高的那个**版本号，页脚把双方本次特性都写进去，别丢掉对方的功能描述。
 - 提交信息用 UTF-8（无 BOM）文件 + `git commit -F <文件>`，避免中文在部分终端下乱码。
-- 改完必跑全量测试（`tests/` 下 12 个脚本），其中 `tests/search.test.js` 会校验 `?v=` 与 `BUILD` 是否一致——这是最容易出错的地方。
+- 改完必跑全量测试（`tests/` 下 12 个脚本）；`tests/search.test.js` 会校验页脚构建号与 `BUILD` 一致、`index.html` 加载 Vue 入口。
 
 ## 隐私
 
@@ -218,21 +237,30 @@ python -m backend.backup_db --out D:\backups
 - 服务器用 HTTP（局域网），不要直接暴露到公网；公网使用请自行加 HTTPS/反向代理
 - 导出或备份的 JSON / `family.db` 请自行保管
 - 演示数据使用非私人坐标；真实坐标只存在服务器数据库与导出文件中
-- **API key 不要写进 `config.js`**（它是仓库文件，会随仓库公开）。在应用内点地名搜索框旁的「⚙」填写，只存本浏览器 localStorage；`config.js` 里的 `AMAP_KEY` / `TIANDITU_KEY` 应保持空字符串
+- **API key 不要写进 `public/legacy/config.js`**（它是仓库文件，会随仓库公开）。在应用内点地名搜索框旁的「⚙」填写，只存本浏览器 localStorage；`public/legacy/config.js` 里的 `AMAP_KEY` / `TIANDITU_KEY` 应保持空字符串
 
 ## 目录
 
 ```
-index.html      页面骨架
-style.css       样式
-app.js          应用逻辑（地图/数据层/称谓接入/关系图/搜索/事件委托分发）
-places.js       地点/人物数据模型（地点是标注主体、称谓条目挂在地点下、旧格式迁移，纯函数可测）
-graphlayout.js  关系图布局（世代蛛网布局 + 族谱布局；先归一化关系方向/类型，再按辈分分圈（BFS 只定角度）/圈内避让/关系字避让，纯函数可测）
-geocode.js      地名搜索纯函数（坐标解析/GCJ-02↔WGS-84/BD-09 纠偏/多源结果合并，独立可用）
-kinship.js      称谓推算引擎（独立可用；含按称谓反推关系边的反向建网与排行解析）
-kinship-external.js  称谓主换算适配（BFS 找链后交给 relationship.js，本地只做候选集内正名/直接关系/未知词兜底）
-tilecache.js    瓦片落盘缓存 IndexedDB（独立模块，只依赖 config.js）
-config.js       配置（构建号/中心点/缩放/瓦片源/搜索源与 key/演示开关）
+index.html      Vite 入口：挂载 Vue + 保留地图工作区 DOM
+vite.config.mjs Vite 配置（/api 代理到 8001）
+package.json    Vue / Vite 依赖与 scripts
+web/src/        Vue 账号/档案层
+  main.js         createApp 入口
+  App.vue         登录、注册、档案列表、新建/删除、分享码兑换
+  api.js          token 与 /api 请求封装
+public/legacy/  旧地图工作区（原样加载，后续继续迁移为 Vue 组件）
+  app.js          地图/区域/地点/人物/关系/搜索/关系图/保存队列
+  style.css       全局样式（Vue 外壳与地图工作区共用）
+  config.js       构建号/地图/瓦片/搜索源配置
+  places.js       地点/人物数据模型
+  graphlayout.js  关系图布局
+  geocode.js      地名搜索
+  kinship.js      称谓推算引擎
+  kinship-external.js  称谓主换算适配
+  tilecache.js    瓦片落盘缓存
+  vendor/         Leaflet 1.9.4 / relationship.js 1.2.9（本地化）
+dist/           `npm run build` 的产物（FastAPI 托管，gitignore）
 backend/        后端（FastAPI + SQLite）
   config.py       环境变量开关（注册/会话/跨域）
   db.py           数据层：建表/读写/version/旧库升级
@@ -243,12 +271,10 @@ backend/        后端（FastAPI + SQLite）
   test_api.py     API 测试
   test_ops.py     运维脚本测试
 run_backend.py  启动后端（同时提供网页和 API）
-start.bat       Windows 一键启动
-requirements.txt / requirements-dev.txt  依赖
-Dockerfile / docker-compose.yml          容器部署
+start.bat       Windows 一键启动（缺 dist 时自动构建）
+requirements.txt / requirements-dev.txt  后端依赖
+Dockerfile / docker-compose.yml          多阶段容器部署（Node 构建 + Python 运行）
 .env.example    环境变量示例
-vendor/leaflet/ Leaflet 1.9.4（本地化，不依赖 CDN）
-vendor/relationship/ relationship.js v1.2.9（MIT，多跳称谓主换算词典，本地化）
 tests/          引擎测试
 ```
 
@@ -294,12 +320,12 @@ tests/          引擎测试
 个人免费注册二选一即可：
 
 - **高德**（推荐，村/镇 POI 覆盖最好）：https://console.amap.com 注册 → 创建应用 →
-  添加 Key → 服务平台选「**Web服务**」。key 可以填进 `config.js` 的 `GEOCODE.AMAP_KEY`，
+  添加 Key → 服务平台选「**Web服务**」。key 可以填进 `public/legacy/config.js` 的 `GEOCODE.AMAP_KEY`，
   也可以不改代码——直接点侧栏搜索框旁的「**⚙**」粘贴保存（存本浏览器 localStorage，
   优先于 config.js，并有「保存并测试」验证 key 是否有效）。
   高德返回 GCJ-02 坐标，会自动纠偏成 WGS-84 与底图对齐，无需手动处理。
 - **天地图**（国家官方服务）：https://console.tianditu.gov.cn 注册 → 创建应用 →
-  类型选「**浏览器端**」→ 把 tk 填到 `config.js` 的 `GEOCODE.TIANDITU_KEY`。
+  类型选「**浏览器端**」→ 把 tk 填到 `public/legacy/config.js` 的 `GEOCODE.TIANDITU_KEY`。
   直接返回 WGS-84，免纠偏。
 
 搜索行为（v2.3 起）：
@@ -329,7 +355,7 @@ v1.8 行为：
 
 ## 地图加载优化
 
-底图请求是首屏最慢的一环（Esri 服务器在境外，单片 0.5~2 秒，一屏约 20 片）。现在的优化，都在 `config.js` 的 `TILE` 里可调：
+底图请求是首屏最慢的一环（Esri 服务器在境外，单片 0.5~2 秒，一屏约 20 片）。现在的优化，都在 `public/legacy/config.js` 的 `TILE` 里可调：
 
 | 优化 | 做法 | 配置项 |
 |---|---|---|

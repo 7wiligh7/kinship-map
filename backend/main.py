@@ -9,10 +9,11 @@
 """
 from typing import Any
 import logging
+import os
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -491,5 +492,18 @@ def export_archive(archive_id: str, user: dict = Depends(current_user)):
 
 
 # ---------- 静态前端（同端口一体化） ----------
-# API 路由先注册，StaticFiles 只兜底其余路径；敏感路径已在中间件里拦截。
-app.mount("/", StaticFiles(directory=db.PROJECT_DIR, html=True), name="static")
+# Vite 构建产物在 dist/；API 路由先注册，StaticFiles 只兜底其余路径。
+# 敏感路径已在中间件里拦截。
+FRONTEND_DIR = os.path.join(db.PROJECT_DIR, "dist")
+if os.path.isdir(FRONTEND_DIR):
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="static")
+else:
+    @app.get("/")
+    def frontend_not_built():
+        return HTMLResponse(
+            "<meta charset='utf-8'><h1>前端尚未构建</h1>"
+            "<p>请先在项目根目录运行：</p>"
+            "<pre>npm install\nnpm run build</pre>"
+            "<p>然后刷新本页。开发模式可运行 <code>npm run dev</code>（默认 5173，自动代理 /api）。</p>",
+            status_code=503,
+        )

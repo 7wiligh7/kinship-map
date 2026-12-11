@@ -6,8 +6,8 @@ var fs = require('fs');
 var path = require('path');
 
 var root = path.join(__dirname, '..');
-var appSrc = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-var cfgSrc = fs.readFileSync(path.join(root, 'config.js'), 'utf8');
+var appSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'app.js'), 'utf8');
+var cfgSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'config.js'), 'utf8');
 
 function extract(src, name) {
     var i = src.indexOf('function ' + name + '(');

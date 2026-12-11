@@ -11,15 +11,26 @@ pip install -r requirements-dev.txt    # 测试
 
 ## 启动
 
-在项目根目录：
+前端由 Vite 构建到 `dist/`，FastAPI 托管该目录。首次运行：
 
 ```bash
+npm install
+npm run build
 python run_backend.py                 # 0.0.0.0:8001，局域网可访问
 python run_backend.py --port 9000     # 换端口
-python run_backend.py --reload        # 开发模式
+python run_backend.py --reload        # 开发模式（后端热重载）
+```
+
+前端开发时另开一个终端：
+
+```bash
+python run_backend.py     # API 8001
+npm run dev               # Vite 5173，/api 自动代理到 8001
 ```
 
 同一个端口同时提供网页和 API：本机打开 `http://127.0.0.1:8001/`，其他设备打开 `http://<本机局域网IP>:8001/`。
+
+未构建 `dist/` 时，访问 `/` 会返回一段“请先 npm run build”的提示；API 不受影响。
 
 网页需要的源码/文档/数据库路径已在中间件里拦截（`/backend`、`*.py`、`*.db`、`*.md` 等返回 404），并附带基础安全响应头。
 

@@ -1,7 +1,7 @@
 // GraphLayout 通用工具函数测试。
 // 旧世代布局 layout() 已被 radial() 完全替代并移除，布局相关断言见 graphradial.test.js。
 var path = require('path');
-var GraphLayout = require(path.join(__dirname, '..', 'graphlayout.js'));
+var GraphLayout = require(path.join(__dirname, '..', 'public', 'legacy', 'graphlayout.js'));
 
 var pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; } else { fail++; console.log('FAIL: ' + msg); } }

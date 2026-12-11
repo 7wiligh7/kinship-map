@@ -1,4 +1,4 @@
-require(require('path').join(__dirname, '..', 'geocode.js'));
+require(require('path').join(__dirname, '..', 'public', 'legacy', 'geocode.js'));
 
 var G = globalThis.Geocode;
 var pass = 0, fail = 0;

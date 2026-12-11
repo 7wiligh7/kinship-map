@@ -5,8 +5,8 @@ var fs = require('fs');
 var path = require('path');
 
 var root = path.join(__dirname, '..');
-var appSrc = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
-var cfgSrc = fs.readFileSync(path.join(root, 'config.js'), 'utf8');
+var appSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'app.js'), 'utf8');
+var cfgSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'config.js'), 'utf8');
 var html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 
 var pass = 0, fail = 0;
@@ -56,19 +56,13 @@ ok(/kind\s*=\s*'network'/.test(appSrc), '缺少 network 类型归类');
 ok(/搜索源响应超时/.test(appSrc), '错误提示缺少"超时"分类文案');
 ok(/连不上搜索源/.test(appSrc), '错误提示缺少"连不上"分类文案');
 
-/* 7) 版本同步：index.html 的 ?v= 必须与 config.js 的 BUILD 一致
- *    （geocode.js 未改动，指纹保持旧值，单独放行） */
+/* 7) 构建号仍在，且入口由 Vue 模块加载 */
 var build = /BUILD:\s*'([\d.]+)'/.exec(cfgSrc);
 ok(!!build, 'config.js 缺少 BUILD');
 if (build) {
     var ver = build[1];
-    var tags = html.match(/<(script|link)[^>]*\?v=[\d.]+/g) || [];
-    tags.forEach(function (tag) {
-        if (/geocode\.js/.test(tag)) return; // 未改动，指纹故意保持旧值
-        var v = /v=([\d.]+)/.exec(tag);
-        ok(v && v[1] === ver, '版本不一致：' + tag + '（应为 v=' + ver + '）');
-    });
     ok(new RegExp('构建\\s*' + ver.replace(/\./g, '\\.')).test(html), '页脚构建号与 BUILD 不一致');
 }
+ok(/type="module"[^>]*\/web\/src\/main\.js/.test(html), 'index.html 应加载 Vue 入口 /web/src/main.js');
 
 console.log('pass=' + pass + ' fail=' + fail);
