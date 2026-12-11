@@ -17,7 +17,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     KINSHIP_DB=/app/data/family.db \
     KINSHIP_HOST=0.0.0.0 \
-    KINSHIP_PORT=8001
+    KINSHIP_PORT=8000
 
 WORKDIR /app
 
@@ -29,9 +29,9 @@ COPY run_backend.py ./
 COPY --from=frontend /app/dist ./dist
 RUN mkdir -p /app/data
 
-EXPOSE 8001
+EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health', timeout=3)"
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
 
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

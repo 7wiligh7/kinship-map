@@ -11,7 +11,7 @@ npm install
 npm run build
 pip install -r requirements.txt
 python run_backend.py
-# 浏览器打开 http://localhost:8001   （局域网其他设备用 http://<本机IP>:8001）
+# 浏览器打开 http://localhost:8000   （局域网其他设备用 http://<本机IP>:8000）
 ```
 
 Windows 也可以直接双击 `start.bat`（发现 `dist` 不存在会自动 `npm install` + `npm run build`，并使用本机的 Store 版 Python）。
@@ -26,14 +26,14 @@ Windows 也可以直接双击 `start.bat`（发现 `dist` 不存在会自动 `np
 # 终端 1：API
 python run_backend.py
 
-# 终端 2：Vite 开发服务器（自动把 /api 代理到 8001）
+# 终端 2：Vite 开发服务器（自动把 /api 代理到 8000）
 npm run dev
 # 打开 http://localhost:5173
 ```
 
 改完前端后执行 `npm run build`，再让 FastAPI 服务 `dist/`。
 
-**前端架构**：`web/src`（Vue 3）负责登录/注册、档案列表、新建/删除、分享码入口；`public/legacy` 保存地图/关系图引擎与工作区，后续继续拆成 Vue 组件。
+**前端架构**：`web/src`（Vue 3）负责全部界面——登录/注册、档案列表、地图工作区、侧栏、地点/关系弹窗、信息卡、搜索、关系图；`public/legacy` 只保留与 DOM 无关的引擎（Leaflet 插件、称谓、地名搜索、瓦片缓存、几何校验）。
 
 ## 部署（Web 服务）
 
@@ -47,8 +47,8 @@ python run_backend.py
 
 Windows 也可以直接双击 `start.bat`（会自动构建缺失的 `dist`）。
 
-- 本机：`http://127.0.0.1:8001`
-- 局域网其他设备：`http://<本机IP>:8001`
+- 本机：`http://127.0.0.1:8000`
+- 局域网其他设备：`http://<本机IP>:8000`
 - 首次启动自动创建 `family.db`；删掉它等于清空所有账号和数据
 
 ### 方式二：Docker
@@ -61,7 +61,7 @@ docker compose logs -f
 
 - 数据库在宿主机 `./data/family.db`，重建容器不丢
 - 停止：`docker compose down`
-- 默认端口 8001；想换端口改 `.env` 里的 `KINSHIP_PORT`
+- 默认端口 8000；想换端口改 `.env` 里的 `KINSHIP_PORT`
 
 ### 环境变量
 
@@ -70,7 +70,7 @@ docker compose logs -f
 | `KINSHIP_DB` | `./family.db` | SQLite 文件路径 |
 | `KINSHIP_ALLOW_REGISTER` | `1` | 是否允许注册；公开部署时可设 `0` |
 | `KINSHIP_SESSION_DAYS` | `30` | 登录有效期（天） |
-| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8001` | `run_backend.py` 的监听地址与端口 |
+| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8000` | `run_backend.py` 的监听地址与端口 |
 | `KINSHIP_CORS_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空=只允许同源 |
 
 ### 演示账号（交作业 / 展示用）
@@ -96,16 +96,16 @@ python -m backend.backup_db --out D:\backups
 
 ### 上公网时
 
-- 用 Caddy / Nginx 反向代理并启用 HTTPS，只把 8001 暴露给反代：
+- 用 Caddy / Nginx 反向代理并启用 HTTPS，只把 8000 暴露给反代：
 
   ```caddyfile
   kin.example.com {
-      reverse_proxy 127.0.0.1:8001
+      reverse_proxy 127.0.0.1:8000
   }
   ```
 
 - 设 `KINSHIP_ALLOW_REGISTER=0` 关闭公开注册
-- 防火墙只开 80/443，不要直接映射 8001
+- 防火墙只开 80/443，不要直接映射 8000
 - SQLite 适合单机单进程；不要多个副本同时写同一个 `family.db`
 - 定期执行备份，并把备份文件放到另一块磁盘/另一台机器
 
@@ -242,23 +242,34 @@ python -m backend.backup_db --out D:\backups
 ## 目录
 
 ```
-index.html      Vite 入口：挂载 Vue + 保留地图工作区 DOM
-vite.config.mjs Vite 配置（/api 代理到 8001）
+index.html      Vite 入口：挂载 Vue 根节点 + 加载引擎脚本
+vite.config.mjs Vite 配置（/api 代理到 8000）
 package.json    Vue / Vite 依赖与 scripts
-web/src/        Vue 账号/档案层
+web/src/
   main.js         createApp 入口
   App.vue         登录、注册、档案列表、新建/删除、分享码兑换
   api.js          token 与 /api 请求封装
-public/legacy/  旧地图工作区（原样加载，后续继续迁移为 Vue 组件）
-  app.js          地图/区域/地点/人物/关系/搜索/关系图/保存队列
   style.css       全局样式（Vue 外壳与地图工作区共用）
+  workspace/
+    Workspace.vue 地图工作区：地图 + 侧栏 + 弹窗 + 信息卡 + 关系图
+    store.js      档案数据、自动保存、演示数据、导入导出、对话框
+    map.js        Leaflet 地图、瓦片缓存、区域硬墙、绘制、离线包
+    graph.js      关系图渲染、拖动/缩放/惯性/悬停高亮
+  components/
+    Sidebar.vue / SearchPanel.vue / PlaceSearch.vue
+    PlaceDialog.vue / RelationDialog.vue / InfoCard.vue
+    GraphPanel.vue / KeySettings.vue / OfflineDialog.vue
+    DialogHost.vue / Toast.vue / ShareDialog.vue
+public/legacy/  地图/称谓/搜索引擎（经典脚本，Vue 通过全局对象调用）
   config.js       构建号/地图/瓦片/搜索源配置
   places.js       地点/人物数据模型
   graphlayout.js  关系图布局
-  geocode.js      地名搜索
+  geocode.js      地名搜索纯函数
   kinship.js      称谓推算引擎
   kinship-external.js  称谓主换算适配
   tilecache.js    瓦片落盘缓存
+  engine.js       几何与区域合规校验
+  geo.js          地名搜索引擎（多源并行/体检/key）
   vendor/         Leaflet 1.9.4 / relationship.js 1.2.9（本地化）
 dist/           `npm run build` 的产物（FastAPI 托管，gitignore）
 backend/        后端（FastAPI + SQLite）
@@ -275,7 +286,7 @@ start.bat       Windows 一键启动（缺 dist 时自动构建）
 requirements.txt / requirements-dev.txt  后端依赖
 Dockerfile / docker-compose.yml          多阶段容器部署（Node 构建 + Python 运行）
 .env.example    环境变量示例
-tests/          引擎测试
+tests/          引擎与接线测试
 ```
 
 ## 地名搜索（国内可用性）

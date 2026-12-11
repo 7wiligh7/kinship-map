@@ -96,7 +96,7 @@ def main():
     print("  用户名：%s" % args.username)
     print("  密码：  %s" % args.password)
     print("  档案：  %s（%s）" % (args.name, aid))
-    print("启动服务后打开 http://127.0.0.1:8001 登录即可。")
+    print("启动服务后打开 http://127.0.0.1:8000 登录即可。")
     print("提示：公开演示前请改掉默认密码，或只用演示数据。")
     return 0
 

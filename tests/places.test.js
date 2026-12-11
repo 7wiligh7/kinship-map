@@ -178,9 +178,9 @@ ok(d10c.persons.filter(function (p) { return p.id === 'y1'; })[0].titles.length 
 
 /* ---------- 11. 导出/导入往返：places 必须一起走，否则地点名与坐标丢失 ---------- */
 var fs = require('fs');
-var appSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'legacy', 'app.js'), 'utf8');
-ok(/places:\s*state\.data\.places/.test(appSrc), '导出数据必须带 places（地点名/坐标）');
-ok(!/rootId:\s*state\.data\.rootId/.test(appSrc), '导出数据不再带 rootId（不再支持手动标记「我」）');
+var appSrc = fs.readFileSync(path.join(__dirname, '..', 'web', 'src', 'workspace', 'store.js'), 'utf8');
+ok(/places:\s*(store\.data\.places|d\.places)/.test(appSrc), '导出数据必须带 places（地点名/坐标）');
+ok(!/rootId:\s*d\.rootId/.test(appSrc), '导出数据不再带 rootId（不再支持手动标记「我」）');
 var d11 = Places.normalize({
     places: [{ id: 'pl1', name: '爷爷奶奶家', note: '村东头', lat: 31, lng: 111 }],
     persons: [{ id: 'a', name: '我', placeId: 'pl1' }],

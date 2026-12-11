@@ -249,16 +249,18 @@ ok(GraphLayout.zoomTransform(view, 0, 0, 0.0001, 0.2, 4).scale === 0.2, '缩小�
 
 /* ---------- 6. 页面接线：默认用蛛网布局，并支持拖动/滚轮/双指缩放 ---------- */
 var fs = require('fs');
-var appSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'legacy', 'app.js'), 'utf8');
-ok(/GraphLayout\.radial\(/.test(appSrc), '关系图应使用蛛网布局 GraphLayout.radial');
-ok(/data-gzoom=/.test(appSrc), '关系图应提供放大/缩小/适应按钮');
-ok(/addEventListener\('wheel'/.test(appSrc), '关系图应支持滚轮缩放');
-ok(/pointerdown/.test(appSrc) && /pointermove/.test(appSrc), '关系图应支持拖动平移/双指缩放');
-ok(/pointerup/.test(appSrc), '拖动结束应处理 pointerup（含惯性）');
-ok(/addEventListener\('dblclick'/.test(appSrc), '关系图应支持双击放大/还原');
-ok(!/attachPlaceGenerations/.test(appSrc), '「同址辈分挂靠」按钮已移除，功能并入「补齐关系网」');
-ok(/function showRelForm\(idx, fromId\)/.test(appSrc), 'showRelForm 应支持预填关系主体 fromId');
-ok(/jumpToPerson\(id\);[\s\S]{0,120}showRelForm\(null, id\)/.test(appSrc), '点击节点应同时定位地图并打开添加关系表单');
+var graphSrc = fs.readFileSync(path.join(__dirname, '..', 'web', 'src', 'workspace', 'graph.js'), 'utf8');
+var graphPanelSrc = fs.readFileSync(path.join(__dirname, '..', 'web', 'src', 'components', 'GraphPanel.vue'), 'utf8');
+var workspaceSrc = fs.readFileSync(path.join(__dirname, '..', 'web', 'src', 'workspace', 'Workspace.vue'), 'utf8');
+ok(/GraphLayout\.radial\(/.test(graphSrc), '关系图应使用蛛网布局 GraphLayout.radial');
+ok(/data-gzoom=/.test(graphPanelSrc), '关系图应提供放大/缩小/适应按钮');
+ok(/addEventListener\('wheel'/.test(graphSrc), '关系图应支持滚轮缩放');
+ok(/pointerdown/.test(graphSrc) && /pointermove/.test(graphSrc), '关系图应支持拖动平移/双指缩放');
+ok(/pointerup/.test(graphSrc), '拖动结束应处理 pointerup（含惯性）');
+ok(/addEventListener\('dblclick'/.test(graphSrc), '关系图应支持双击放大/还原');
+ok(!/attachPlaceGenerations/.test(graphSrc + workspaceSrc), '「同址辈分挂靠」按钮已移除，功能并入「补齐关系网」');
+ok(/function openRelation\(index, fromId\)/.test(workspaceSrc), 'openRelation 应支持预填关系主体 fromId');
+ok(/jumpToPerson\(id\)[\s\S]{0,160}openRelation\(null, id\)/.test(workspaceSrc), '点击节点应同时定位地图并打开添加关系表单');
 
 // 父子线画成树状折线（径向出→横向拐→径向进），不是一条放射直线
 var treeLineG = (function () {

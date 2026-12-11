@@ -8,7 +8,6 @@
     <title>亲属关系地图</title>
     <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🗺️</text></svg>">
     <link rel="stylesheet" href="/legacy/vendor/leaflet/leaflet.css" />
-    <link rel="stylesheet" href="/legacy/style.css" />
 
     <!-- 瓦片源预连接：提前完成 DNS + TLS，首屏少等 100~300ms -->
     <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
@@ -17,230 +16,9 @@
     <script defer src="/legacy/vendor/leaflet/leaflet.js"></script>
 </head>
 <body>
-    <div id="startup"></div>
+    <div id="app"></div>
 
-    <div class="container">
-        <div id="map"></div>
-
-        <div class="demo-banner" id="demoBanner">
-            <span>当前为演示数据</span>
-            <button type="button" data-act="clearDemo">清空，开始记录自己的数据</button>
-        </div>
-
-        <div class="readonly-banner" id="readonlyBanner">
-            <span>只读分享：你可以查看，不能修改</span>
-        </div>
-
-        <div class="draw-hint" id="drawHint">
-            <span>点击地图加顶点（≥3 个），双击或按钮闭合。建议跨度 ≤20km，相邻较远的居住地请分开建区</span>
-            <span class="draw-span" id="drawSpan"></span>
-            <button type="button" data-act="undoVertex">撤销</button>
-            <button type="button" data-act="finishRegion">闭合命名</button>
-            <button type="button" class="hint-cancel" data-act="cancelDraw">取消</button>
-        </div>
-
-        <!-- 区域外预览提示条：搜索跳到当前区域外时显示，点击一键返回当前区域 -->
-        <button type="button" class="preview-chip" id="previewChip" data-act="backToRegion" hidden></button>
-
-        <button type="button" class="menu-btn" data-act="toggleSidebar" aria-label="打开/关闭侧栏">☰</button>
-
-        <button type="button" class="location-btn" data-act="flyToMe" aria-label="定位到我的位置">⌖</button>
-
-        <div class="search-results" id="searchResults"></div>
-
-        <div class="search-bar">
-            <span class="search-icon" aria-hidden="true">🔍</span>
-            <input class="search-input" id="searchInput" placeholder="搜索亲戚姓名/称谓..." aria-label="搜索亲戚姓名或称谓" />
-        </div>
-
-        <div class="sidebar-mask" data-act="toggleSidebar" aria-hidden="true"></div>
-
-        <div class="sidebar">
-            <div class="sidebar-header">
-                <span class="sidebar-title">亲属关系地图</span>
-                <button type="button" class="close-btn" data-act="toggleSidebar" aria-label="关闭侧栏">×</button>
-            </div>
-
-            <div class="ws-bar">
-                <span class="ws-bar-emoji" id="wsBarEmoji">🏡</span>
-                <span class="ws-bar-name" id="wsBarName">档案</span>
-                <span class="save-status" id="saveStatus"></span>
-                <button type="button" class="ws-bar-switch" data-act="showStartup">切换</button>
-            </div>
-
-            <div class="region-box">
-                <div class="region-label">当前区域</div>
-                <div class="region-current" id="regionCurrent">未划定</div>
-                <div class="region-list" id="regionList"></div>
-                <div class="place-search">
-                    <input class="place-input" id="placeInput" placeholder="地名 / 纬度,经度 / 粘贴拾取坐标" aria-label="搜索地名或输入坐标" />
-                    <button type="button" class="place-btn" data-act="searchPlaces">搜索</button>
-                    <button type="button" class="place-btn key-btn" data-act="openKeySettings" title="搜索源设置（高德/天地图 key，免费）" aria-label="搜索源设置">⚙</button>
-                </div>
-                <div class="place-results" id="placeResults"></div>
-                <button type="button" class="region-add ro-edit" data-act="startDrawRegion">＋ 地图上框选新区域</button>
-                <button type="button" class="region-add offline-add" data-act="offlineRegionDialog" title="把当前区域的瓦片下到本地；已打开的页面断网也能看（页面本身首次打开仍需联网）">⤓ 缓存本区离线图</button>
-            </div>
-
-            <div class="sidebar-menu">
-                <button type="button" class="menu-item ro-edit" data-act="addPlace">
-                    <span class="menu-icon" aria-hidden="true">📍</span>
-                    <span class="menu-text">添加地点</span>
-                </button>
-
-                <button type="button" class="menu-item" data-act="openGraph">
-                    <span class="menu-icon" aria-hidden="true">👥</span>
-                    <span class="menu-text">人物关系图</span>
-                </button>
-
-                <button type="button" class="menu-item ro-edit" data-act="importData">
-                    <span class="menu-icon" aria-hidden="true">📥</span>
-                    <span class="menu-text">导入数据</span>
-                </button>
-
-                <button type="button" class="menu-item" data-act="exportData">
-                    <span class="menu-icon" aria-hidden="true">📤</span>
-                    <span class="menu-text">导出数据</span>
-                </button>
-
-                <button type="button" class="menu-item" data-act="openSharePanel">
-                    <span class="menu-icon" aria-hidden="true">🔗</span>
-                    <span class="menu-text">分享档案</span>
-                </button>
-
-                <button type="button" class="menu-item ro-edit" data-act="clearAll">
-                    <span class="menu-icon" aria-hidden="true">🗑️</span>
-                    <span class="menu-text">清除所有数据</span>
-                </button>
-            </div>
-
-            <div class="sidebar-footer">
-                <div class="account-bar">
-                    <span class="account-name" id="accountName">-</span>
-                    <button type="button" class="account-logout" data-act="logout">退出</button>
-                </div>
-                <span class="version">v1.10 · 构建 1.10（地点/称谓模型 · 蛛网关系图 · 世代圈层 · 点节点加关系）</span>
-
-            </div>
-        </div>
-
-        <!-- 新增/编辑地点：增加/编辑称谓的唯一入口（推算称谓与互称） -->
-        <div class="modal" id="placeModal" role="dialog" aria-modal="true" aria-labelledby="placeModalTitle">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <span class="modal-title" id="placeModalTitle">添加地点</span>
-                </div>
-
-                <div class="form-group">
-                    <label class="label" for="inputPlaceName">地点名</label>
-                    <input class="input" id="inputPlaceName" placeholder="如：爷爷家 / 我家 / 外婆家" maxlength="20" />
-                </div>
-
-                <div class="form-group">
-                    <label class="label" for="inputPlaceNote">备注（可选）</label>
-                    <input class="input" id="inputPlaceNote" placeholder="如：村东头，紧邻水塘" maxlength="40" />
-                </div>
-
-                <div class="form-group">
-                    <label class="label">这个地点的称谓条目</label>
-                    <div id="placeTitleRows"></div>
-                    <button type="button" class="btn-add-title" data-act="addPlaceTitleRow">+ 添加称谓条目</button>
-                    <div class="label-tip">一个条目 = 一个称谓：称谓条目就是这个地点里的人（如 爷爷 / 奶奶 / 爸 / 妈）；称谓、性别、年龄在同一行填写；行下方可展开推算出的称谓与互称。「我」已内置，无需录入，也不归属任何地点</div>
-                </div>
-
-                <div class="modal-buttons">
-                    <button type="button" class="btn-cancel" data-act="closePlaceModal">取消</button>
-                    <button type="button" class="btn-delete" id="btnDeletePlace" data-act="deletePlace" style="display:none">删除地点</button>
-                    <button type="button" class="btn-confirm" data-act="confirmPlace">确定</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- 新增/编辑关系：独立窗口，和编辑地点一样 -->
-        <div class="modal" id="relModal" role="dialog" aria-modal="true" aria-labelledby="relModalTitle">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <span class="modal-title" id="relModalTitle">添加关系</span>
-                </div>
-
-                <div class="form-group">
-                    <label class="label">关系</label>
-                    <div class="rel-line">
-                        <select id="relFrom" aria-label="关系主体"></select>
-                        <span>是</span>
-                        <select id="relTo" aria-label="关系客体"></select>
-                        <span>的</span>
-                    </div>
-                    <div class="rel-line">
-                        <select id="relType" aria-label="关系类型"></select>
-                    </div>
-                    <div class="rel-line">
-                        <button type="button" class="btn-cross-place" data-act="toggleRelCross">+ 跨地点关系</button>
-                        <select id="relCrossPlace" aria-label="选择跨地点" style="display:none;"></select>
-                    </div>
-                </div>
-
-                <div class="modal-buttons">
-                    <button type="button" class="btn-cancel" data-act="hideRelForm">取消</button>
-                    <button type="button" class="btn-confirm" id="relSaveBtn" data-act="saveRelation">添加</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="context-menu" id="contextMenu">
-            <button type="button" class="context-menu-item" data-act="editFromMenu">编辑</button>
-            <button type="button" class="context-menu-item delete" data-act="deleteFromMenu">删除</button>
-        </div>
-
-        <div class="info-card" id="infoCard">
-            <div class="info-card-header">
-                <div>
-                    <span class="info-card-name" id="infoName">-</span>
-                    <span class="kin-badge" id="infoKin" style="display:none"></span>
-                </div>
-                <button type="button" class="close-btn" data-act="closeInfoCard" aria-label="关闭地点卡">×</button>
-            </div>
-            <div class="info-card-titles" id="infoTitles"></div>
-
-            <div class="rel-list-title">这个地点的称谓（只读，修改点「编辑地点」）</div>
-            <div class="place-people" id="placePeople"></div>
-
-            <div class="rel-list-title">人物关系</div>
-            <div id="relList"></div>
-
-            <div class="info-card-buttons">
-                <button type="button" class="btn-cancel" data-act="closeInfoCard">关闭</button>
-                <button type="button" class="btn-cancel ro-edit" data-act="showRelForm">+ 关系</button>
-                <button type="button" class="btn-confirm ro-edit" data-act="editPlace">编辑地点</button>
-                <button type="button" class="btn-cancel" data-act="openGraph">关系图</button>
-            </div>
-        </div>
-
-        <div class="graph-panel" id="graphPanel">
-            <div class="graph-header">
-                <span class="graph-title">人物关系图</span>
-                <button type="button" class="graph-fill ro-edit" data-act="autoFillRelations" title="按每个人的称谓自动反推关系边（只新增，不改动已有关系）；同辈按名字前的排行定长幼与左右顺序">补齐关系网</button>
-                <span class="graph-hint">蛛网式：中心是我 · 圈层按世代（一世最高，越内辈分越大） · 拖动平移 / 滚轮缩放 / 双击放大 · 点击定位</span>
-                <button type="button" class="close-btn" data-act="closeGraph" aria-label="关闭关系图">×</button>
-            </div>
-            <div class="graph-body" id="graphBody"></div>
-        </div>
-
-        <div class="dialog" id="dialog" role="dialog" aria-modal="true">
-            <div class="dialog-box">
-                <div class="dialog-title" id="dialogTitle"></div>
-                <div class="dialog-body" id="dialogBody"></div>
-                <div class="dialog-buttons" id="dialogButtons"></div>
-            </div>
-        </div>
-
-        <div class="toast" id="toast" role="status" aria-live="polite">-</div>
-
-        <input type="file" id="importFile" accept=".json,application/json" style="display:none" />
-    </div>
-
-    <!-- 旧地图工作区引擎（public/legacy，原样加载；Vue 负责账号/档案层） -->
-    <script>window.KINMAP_VUE_SHELL = true;</script>
+    <!-- 地图/称谓/搜索/瓦片引擎（public/legacy，Vue 通过全局对象调用） -->
     <script defer src="/legacy/config.js"></script>
     <script defer src="/legacy/geocode.js"></script>
     <script defer src="/legacy/vendor/relationship/relationship.min.js"></script>
@@ -249,7 +27,8 @@
     <script defer src="/legacy/tilecache.js"></script>
     <script defer src="/legacy/places.js"></script>
     <script defer src="/legacy/graphlayout.js"></script>
-    <script defer src="/legacy/app.js"></script>
+    <script defer src="/legacy/engine.js"></script>
+    <script defer src="/legacy/geo.js"></script>
     <!-- Vue 3 入口（Vite 构建） -->
     <script type="module" src="/web/src/main.js"></script>
 </body>

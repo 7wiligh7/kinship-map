@@ -1,5 +1,5 @@
 <template>
-  <div class="startup" :class="{ hidden: !visible }">
+  <div v-if="!inWorkspace" class="startup">
     <div class="startup-box">
       <div class="startup-logo">🗺️ 亲属关系地图</div>
 
@@ -108,13 +108,32 @@
       </div>
     </div>
   </div>
+
+  <Workspace
+    v-else
+    @open-archives="openArchives"
+    @open-share="shareOpen = true"
+    @logout="logout"
+  />
+
+  <ShareDialog
+    v-if="shareOpen && store.archive"
+    :archive-id="store.archive.id"
+    :archive-name="store.archive.name"
+    @close="shareOpen = false"
+  />
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api, clearSession, session, setSession } from './api'
+import Workspace from './workspace/Workspace.vue'
+import ShareDialog from './components/ShareDialog.vue'
+import {
+  store, openArchive, pendingSavePromise, toast as storeToast, showDialog, esc,
+} from './workspace/store'
 
-const visible = ref(true)
+const inWorkspace = ref(false)
 const view = ref('auth')
 const authMode = ref('login')
 const username = ref('')
@@ -130,12 +149,13 @@ const newName = ref('')
 const newEmoji = ref('🏡')
 const redeemOpen = ref(false)
 const redeemInput = ref('')
+const shareOpen = ref(false)
 const emojis = ['🏡', '👨‍👩‍👧', '🌳', '🏠', '👨‍👦', '🌸']
 
 const isLogin = computed(() => authMode.value === 'login')
 
 function toast(msg, ms) {
-  if (typeof window.toast === 'function') window.toast(msg, ms)
+  storeToast(msg, ms)
 }
 
 function toggleMode() {
@@ -177,7 +197,6 @@ function afterLogin() {
     enter(archives.value[0].id)
   } else {
     view.value = 'archives'
-    visible.value = true
   }
 }
 
@@ -190,36 +209,15 @@ function metaText(a) {
   return parts.join(' · ')
 }
 
-function waitForLegacy() {
-  return new Promise((resolve, reject) => {
-    if (typeof window.enterWorkspace === 'function' && typeof window.loadArchives === 'function') {
-      return resolve()
-    }
-    let n = 0
-    const timer = setInterval(() => {
-      if (typeof window.enterWorkspace === 'function' && typeof window.loadArchives === 'function') {
-        clearInterval(timer)
-        resolve()
-      } else if (++n > 200) {
-        clearInterval(timer)
-        reject(new Error('地图模块加载失败，请刷新页面'))
-      }
-    }, 50)
-  })
-}
-
 async function enter(id) {
   if (entering.value) return
   entering.value = true
   error.value = ''
   try {
-    await waitForLegacy()
-    setSession(session.token, user.value || session.user)
-    await window.loadArchives()
-    await window.enterWorkspace(id)
-    visible.value = false
+    const meta = archives.value.find((a) => a.id === id)
+    await openArchive(id, meta)
+    inWorkspace.value = true
   } catch (e) {
-    visible.value = true
     if (e && e.status === 401) {
       clearSession()
       user.value = null
@@ -285,8 +283,7 @@ async function submitRedeem() {
     closeRedeem()
     await loadArchives()
     view.value = 'archives'
-    visible.value = true
-    const a = archives.value.find(function (x) { return x.id === r.archiveId })
+    const a = archives.value.find((x) => x.id === r.archiveId)
     toast('已加入「' + (a ? a.name : '分享的档案') + '」', 3000)
   } catch (e) {
     toast('兑换失败：' + e.message)
@@ -295,24 +292,26 @@ async function submitRedeem() {
   }
 }
 
+async function openArchives() {
+  await pendingSavePromise()
+  inWorkspace.value = false
+  shareOpen.value = false
+  forceList.value = true
+  view.value = 'archives'
+  try {
+    await loadArchives()
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
 async function logout() {
   try {
+    await pendingSavePromise()
     await api('/api/logout', { method: 'POST' })
   } catch (e) {}
   clearSession()
   location.reload()
-}
-
-// 旧地图侧栏「切换」会调用这个入口
-function openArchives() {
-  forceList.value = true
-  visible.value = true
-  view.value = 'archives'
-  loadArchives().catch(function (e) { error.value = e.message })
-}
-
-function hide() {
-  visible.value = false
 }
 
 async function bootstrap() {
@@ -339,7 +338,11 @@ async function bootstrap() {
 }
 
 onMounted(() => {
-  window.kinmapShell = { openArchives, hide }
+  // 引擎脚本（geo.js）通过全局函数弹窗/提示，绑定到 Vue 的通知层。
+  window.showDialog = showDialog
+  window.toast = toast
+  window.esc = esc
+  window.kinmapShell = { openArchives, logout }
   bootstrap()
 })
 </script>

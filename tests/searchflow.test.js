@@ -7,7 +7,7 @@ var fs = require('fs');
 var path = require('path');
 
 var root = path.join(__dirname, '..');
-var appSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'app.js'), 'utf8');
+var appSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'geo.js'), 'utf8');
 var cfgSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'config.js'), 'utf8');
 
 var pass = 0, fail = 0;

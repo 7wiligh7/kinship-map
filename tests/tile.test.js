@@ -6,12 +6,12 @@ var fs = require('fs');
 var path = require('path');
 
 var root = path.join(__dirname, '..');
-var appSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'app.js'), 'utf8');
+var appSrc = fs.readFileSync(path.join(root, 'web', 'src', 'workspace', 'map.js'), 'utf8');
 var cfgSrc = fs.readFileSync(path.join(root, 'public', 'legacy', 'config.js'), 'utf8');
 
 function extract(src, name) {
     var i = src.indexOf('function ' + name + '(');
-    if (i < 0) throw new Error('app.js 中找不到函数 ' + name);
+    if (i < 0) throw new Error('map.js 中找不到函数 ' + name);
     var depth = 0, started = false, j = i;
     for (; j < src.length; j++) {
         if (src[j] === '{') { depth++; started = true; }

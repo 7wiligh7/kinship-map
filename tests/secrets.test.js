@@ -11,10 +11,11 @@ var root = path.join(__dirname, '..');
 
 // 参与检查的仓库文件（不含 vendor/、data/、二进制）
 var FILES = [
-    'public/legacy/config.js', 'public/legacy/app.js',
+    'public/legacy/config.js', 'public/legacy/engine.js', 'public/legacy/geo.js',
     'public/legacy/geocode.js', 'public/legacy/kinship.js',
-    'index.html', 'public/legacy/style.css', 'README.md',
+    'index.html', 'web/src/style.css', 'README.md',
     'web/src/App.vue', 'web/src/api.js', 'web/src/main.js',
+    'web/src/workspace/store.js', 'web/src/workspace/map.js', 'web/src/workspace/graph.js',
     'tests/tile.test.js', 'tests/region.test.js',
     'tests/geocode.test.js', 'tests/kinship.test.js'
 ];

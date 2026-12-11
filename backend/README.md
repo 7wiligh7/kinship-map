@@ -16,7 +16,7 @@ pip install -r requirements-dev.txt    # 测试
 ```bash
 npm install
 npm run build
-python run_backend.py                 # 0.0.0.0:8001，局域网可访问
+python run_backend.py                 # 0.0.0.0:8000，局域网可访问
 python run_backend.py --port 9000     # 换端口
 python run_backend.py --reload        # 开发模式（后端热重载）
 ```
@@ -24,11 +24,11 @@ python run_backend.py --reload        # 开发模式（后端热重载）
 前端开发时另开一个终端：
 
 ```bash
-python run_backend.py     # API 8001
-npm run dev               # Vite 5173，/api 自动代理到 8001
+python run_backend.py     # API 8000
+npm run dev               # Vite 5173，/api 自动代理到 8000
 ```
 
-同一个端口同时提供网页和 API：本机打开 `http://127.0.0.1:8001/`，其他设备打开 `http://<本机局域网IP>:8001/`。
+同一个端口同时提供网页和 API：本机打开 `http://127.0.0.1:8000/`，其他设备打开 `http://<本机局域网IP>:8000/`。
 
 未构建 `dist/` 时，访问 `/` 会返回一段“请先 npm run build”的提示；API 不受影响。
 
@@ -41,7 +41,7 @@ npm run dev               # Vite 5173，/api 自动代理到 8001
 | `KINSHIP_DB` | `<项目>/family.db` | SQLite 路径 |
 | `KINSHIP_ALLOW_REGISTER` | `1` | 是否允许注册 |
 | `KINSHIP_SESSION_DAYS` | `30` | 登录有效期 |
-| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8001` | `run_backend.py` 监听地址 |
+| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8000` | `run_backend.py` 监听地址 |
 | `KINSHIP_CORS_ORIGINS` | 空 | 跨域白名单，留空=同源 |
 
 ## Docker

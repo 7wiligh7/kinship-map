@@ -42,7 +42,7 @@ def host():
 
 def port():
     try:
-        n = int(os.environ.get("KINSHIP_PORT", "8001"))
+        n = int(os.environ.get("KINSHIP_PORT", "8000"))
     except ValueError:
-        return 8001
-    return n if 1 <= n <= 65535 else 8001
+        return 8000
+    return n if 1 <= n <= 65535 else 8000

@@ -2,7 +2,7 @@
 """亲属关系地图 — Web 后端 API（FastAPI + SQLite）
 
 启动（在项目根目录）：
-    python -m uvicorn backend.main:app --host 0.0.0.0 --port 8001
+    python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
 
 数据模型：用户账号 → 档案（archives）→ 四张子表（regions/places/persons/relations）；
 档案可通过"分享码"共享给其他用户，分享时可选是否允许编辑。
