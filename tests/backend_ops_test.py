@@ -2,7 +2,7 @@
 """运维脚本测试：演示数据、健康检查、安全响应头、在线备份、注册开关。
 
 运行（项目根目录）：
-    python -m backend.test_ops
+    python tests/backend_ops_test.py
 用临时数据库，不碰正式 family.db。
 """
 import os
@@ -11,13 +11,16 @@ import sqlite3
 import sys
 import tempfile
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
 TMP = tempfile.mkdtemp(prefix="kinmap_ops_")
 os.environ["KINSHIP_DB"] = os.path.join(TMP, "test.db")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from backend import backup_db, db, seed_demo  # noqa: E402
-from backend.main import app  # noqa: E402
+import server  # noqa: E402
+from server import app  # noqa: E402
 
 fail = 0
 
@@ -30,12 +33,12 @@ def ok(cond, msg):
 
 
 try:
-    db.init_db()
+    server.init_db()
 
     # 演示数据：创建 + 幂等
-    created = seed_demo.seed("demo", "demo1234", "演示家族")
+    created = server.seed_demo("demo", "demo1234", "演示家族")
     ok(created is not None, "创建演示账号与档案")
-    ok(seed_demo.seed("demo", "demo1234", "演示家族") is None, "重复执行不覆盖已有账号")
+    ok(server.seed_demo("demo", "demo1234", "演示家族") is None, "重复执行不覆盖已有账号")
 
     with TestClient(app) as c:
         r = c.get("/api/health")
@@ -67,7 +70,7 @@ try:
 
     # 在线备份：生成的文件能独立打开且数据齐全
     out_dir = os.path.join(TMP, "backups")
-    target = backup_db.backup(out_dir)
+    target = server.backup_database(out_dir)
     ok(os.path.exists(target) and os.path.getsize(target) > 0, "备份文件已生成")
     conn = sqlite3.connect(target)
     try:

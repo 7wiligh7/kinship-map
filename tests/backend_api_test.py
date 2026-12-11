@@ -2,7 +2,7 @@
 """后端 API 冒烟测试：注册/登录/档案读写/版本冲突/分享码/只读权限/导出。
 
 运行（项目根目录）：
-    python -m backend.test_api            # 或 python backend/test_api.py
+    python tests/backend_api_test.py
 用临时数据库，不碰正式 family.db。
 """
 import os
@@ -10,12 +10,15 @@ import shutil
 import sys
 import tempfile
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
 TMP = tempfile.mkdtemp(prefix="kinmap_test_")
 os.environ["KINSHIP_DB"] = os.path.join(TMP, "test.db")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from backend.main import app  # noqa: E402
+from server import app  # noqa: E402
 
 fail = 0
 

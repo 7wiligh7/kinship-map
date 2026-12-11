@@ -33,7 +33,7 @@ echo  关闭本窗口即停止服务
 echo ============================================
 echo.
 
-"%PY%" run_backend.py --host 0.0.0.0 --port 8000 %*
+"%PY%" server.py --host 0.0.0.0 --port 8000 %*
 echo.
 echo 服务已退出。
 pause

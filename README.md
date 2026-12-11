@@ -27,7 +27,7 @@ Linux / macOS 或 Python 已正确安装时，也可以手动部署：
 npm install
 npm run build
 pip install -r requirements.txt
-python run_backend.py          # 默认 0.0.0.0:8000
+python server.py                # 单文件后端，默认 0.0.0.0:8000
 ```
 
 后端同时提供构建后的网页和 API（同源、单端口）。数据库是项目根目录 `family.db`（已加入 `.gitignore`，**含真实数据，不要提交**）；备份直接复制该文件。
@@ -38,7 +38,7 @@ python run_backend.py          # 默认 0.0.0.0:8000
 
 ```bash
 # 终端 1：API（Windows 用 start.bat --reload）
-python run_backend.py --reload
+python server.py --reload
 
 # 终端 2：Vite 开发服务器（自动把 /api 代理到 8000）
 npm run dev
@@ -56,7 +56,7 @@ npm run dev
 ```bash
 npm install
 npm run build
-python run_backend.py
+python server.py
 ```
 
 Windows 也可以直接双击 `start.bat`（会自动构建缺失的 `dist`）。
@@ -84,15 +84,15 @@ docker compose logs -f
 | `KINSHIP_DB` | `./family.db` | SQLite 文件路径 |
 | `KINSHIP_ALLOW_REGISTER` | `1` | 是否允许注册；公开部署时可设 `0` |
 | `KINSHIP_SESSION_DAYS` | `30` | 登录有效期（天） |
-| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8000` | `run_backend.py` 的监听地址与端口 |
+| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8000` | `server.py` 的监听地址与端口 |
 | `KINSHIP_CORS_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空=只允许同源 |
 
 ### 演示账号（交作业 / 展示用）
 
 ```bash
-python -m backend.seed_demo
+python server.py seed-demo
 # 默认：demo / demo1234，含 4 个地点、8 个人物、7 条关系
-python -m backend.seed_demo --username demo --password 你的密码 --name 演示家族
+python server.py seed-demo --username demo --password 你的密码 --name 演示家族
 ```
 
 重复执行不会覆盖已有账号；演示数据是虚构人物，不含真实信息。公开演示前记得改掉默认密码。
@@ -100,8 +100,8 @@ python -m backend.seed_demo --username demo --password 你的密码 --name 演�
 ### 备份与恢复
 
 ```bash
-python -m backend.backup_db
-python -m backend.backup_db --out D:\backups
+python server.py backup
+python server.py backup --out D:\backups
 ```
 
 生成 `backups/family-YYYYmmdd-HHMMSS.db`，服务运行中也能安全备份。
@@ -260,7 +260,7 @@ python -m backend.backup_db --out D:\backups
 
 测试：`node tests/kinship.test.js`（引擎 209 条断言）、`node tests/kinship-external.test.js`（relationship.js 主换算：词表对齐、直接关系、候选合并、截断保护、互称 67 条断言）、`node tests/region.test.js`（区域几何校验 20 条断言）、`node tests/geocode.test.js`（地名搜索合并/纠偏 40 条断言）、`node tests/tile.test.js`（瓦片层选项 17 条断言）、`node tests/secrets.test.js`（防止 key 被提交）、`node tests/actions.test.js`（事件委托一致性：无内联 handler、data-act 全覆盖 49 条断言）、`node tests/search.test.js`（搜索源配置与版本同步 40 条断言）、`node tests/searchflow.test.js`（搜索流程行为：分源超时/慢源征询/体检排序 8 条断言）、`node tests/places.test.js`（地点/称谓模型、起点固定第一人、旧数据迁移、合写称谓拆分 64 条断言）、`node tests/graphlayout.test.js`（族谱式关系图布局回归：先归一化再归类，含分世/夫妻相邻/父母下垂线/旁系绕行/关系字避让/同辈排行排序/地点分组大框/去兄弟姐妹横杆/按屏幕宽度换行 309 条断言）、`node tests/graphradial.test.js`（世代蛛网布局：圈层 = 辈分（一世最高）、父母在上/配偶在右/子女在下/兄弟姐妹在左、同圈不叠框、关系字不压框、缩放锚点数学、同址挂靠写真实关系、异地直系挂靠只影响布局、页面接线 2235 条断言），合计 3061 条断言。
 
-后端 API 测试：`python -m backend.test_api`（注册/登录/档案读写/version 乐观锁/分享码/只读权限/跨档案 id 隔离/导出）。运维测试：`python -m backend.test_ops`（演示数据/健康检查/安全响应头/注册开关/在线备份）。都用临时数据库，不会碰 `family.db`。
+后端 API 测试：`python tests/backend_api_test.py`（注册/登录/档案读写/version 乐观锁/分享码/只读权限/跨档案 id 隔离/导出）。运维测试：`python tests/backend_ops_test.py`（演示数据/健康检查/安全响应头/注册开关/在线备份）。都用临时数据库，不会碰 `family.db`。
 
 ## 协作约定（多人维护同一仓库）
 
@@ -313,21 +313,13 @@ public/legacy/  地图/称谓/搜索引擎（经典脚本，Vue 通过全局对�
   geo.js          地名搜索引擎（多源并行/体检/key）
   vendor/         Leaflet 1.9.4 / relationship.js 1.2.9（本地化）
 dist/           `npm run build` 的产物（FastAPI 托管，gitignore）
-backend/        后端（FastAPI + SQLite）
-  config.py       环境变量开关（注册/会话/跨域）
-  db.py           数据层：建表/读写/version/旧库升级
-  auth.py         bcrypt 密码 + 随机 token
-  main.py         路由 + 静态托管 + 安全响应头
-  seed_demo.py    创建演示账号
-  backup_db.py    在线备份
-  test_api.py     API 测试
-  test_ops.py     运维脚本测试
-run_backend.py  启动后端（同时提供网页和 API）
+server.py       单文件后端：配置 + SQLite + 认证 + API + 静态托管
+                （`server.py seed-demo` / `server.py backup` 也在这里）
 start.bat       Windows 一键启动（缺 dist 时自动构建）
 requirements.txt / requirements-dev.txt  后端依赖
 Dockerfile / docker-compose.yml          多阶段容器部署（Node 构建 + Python 运行）
 .env.example    环境变量示例
-tests/          引擎与接线测试
+tests/          引擎、接线与后端测试
 ```
 
 ## 地名搜索（国内可用性）
