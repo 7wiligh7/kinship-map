@@ -1553,3 +1553,43 @@ body.readonly .ro-edit { display: none !important; }
     .data-modal .modal-content.data-content { width: 96vw; }
     .data-table th, .data-table td { padding: 6px; font-size: 12px; }
 }
+
+/* 新建档案：主要居住地搜索 */
+.ws-place-pick { margin: 10px 0 4px; }
+.ws-place-line { display: flex; gap: 6px; }
+.ws-place-line .ws-input { flex: 1; }
+.ws-place-search {
+    flex: none;
+    padding: 0 12px;
+    border: 1px solid #c7d8ea;
+    background: #f5f9ff;
+    color: #2b6cb0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.ws-place-list {
+    margin-top: 6px;
+    max-height: 160px;
+    overflow-y: auto;
+    border: 1px solid #eee;
+    border-radius: 8px;
+    background: #fff;
+}
+.ws-place-list button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    border-bottom: 1px solid #f0f0f0;
+    background: transparent;
+    padding: 7px 9px;
+    cursor: pointer;
+}
+.ws-place-list button:hover { background: #f5f9ff; }
+.ws-place-list button:last-child { border-bottom: none; }
+.ws-place-picked {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #2e7d32;
+}
+.ws-place-picked button { border: none; background: transparent; color: #999; cursor: pointer; }

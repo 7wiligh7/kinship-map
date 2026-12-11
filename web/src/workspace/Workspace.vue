@@ -187,6 +187,11 @@ onMounted(() => {
   mapApi.fitActiveRegion(store.data)
   mapApi.activate()
   nextTick(() => mapApi.invalidate())
+  if (store.pendingFly) {
+    const target = store.pendingFly
+    store.pendingFly = null
+    flyToResult(target)
+  }
   window.addEventListener('beforeunload', onBeforeUnload)
   document.addEventListener('click', onDocClick)
 })

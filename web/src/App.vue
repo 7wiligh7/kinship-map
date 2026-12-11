@@ -80,6 +80,39 @@
               @click="newEmoji = e"
             >{{ e }}</button>
           </div>
+
+          <div class="ws-place-pick">
+            <label class="label">主要居住地（可选）</label>
+            <div class="ws-place-line">
+              <input
+                v-model="placeQuery"
+                class="ws-input"
+                placeholder="地名 / 纬度,经度"
+                @keyup.enter="searchNewPlace"
+              />
+              <button type="button" class="ws-place-search" :disabled="placeBusy" @click="searchNewPlace">
+                {{ placeBusy ? '…' : '搜索' }}
+              </button>
+            </div>
+            <div v-if="placeResults.length" class="ws-place-list">
+              <button
+                v-for="(r, i) in placeResults"
+                :key="i"
+                type="button"
+                @click="pickNewPlace(r)"
+              >
+                <span v-if="r.src" class="place-src">{{ r.src }}</span>
+                <span class="place-name">{{ r.name }}</span>
+                <span v-if="r.address" class="place-addr">{{ r.address }}</span>
+              </button>
+            </div>
+            <div v-if="newPlace" class="ws-place-picked">
+              已选：{{ newPlace.name }}
+              <button type="button" @click="newPlace = null; placeQuery = ''">×</button>
+            </div>
+            <div class="label-tip">只用于进入档案后把地图定位到这里，不会自动建区域。</div>
+          </div>
+
           <div class="ws-form-btns">
             <button type="button" class="btn-cancel" :disabled="busy" @click="closeCreate">取消</button>
             <button type="button" class="btn-confirm" :disabled="busy" @click="create">创建</button>
@@ -147,6 +180,10 @@ const forceList = ref(false)
 const createOpen = ref(false)
 const newName = ref('')
 const newEmoji = ref('🏡')
+const placeQuery = ref('')
+const placeResults = ref([])
+const placeBusy = ref(false)
+const newPlace = ref(null)
 const redeemOpen = ref(false)
 const redeemInput = ref('')
 const shareOpen = ref(false)
@@ -236,6 +273,32 @@ function closeCreate() {
   createOpen.value = false
   newName.value = ''
   newEmoji.value = '🏡'
+  placeQuery.value = ''
+  placeResults.value = []
+  placeBusy.value = false
+  newPlace.value = null
+}
+
+async function searchNewPlace() {
+  const q = placeQuery.value.trim()
+  if (!q || placeBusy.value) return
+  placeBusy.value = true
+  placeResults.value = []
+  try {
+    const list = await GeoSearch.geocode(q)
+    placeResults.value = list || []
+    if (!list || !list.length) toast('没有找到「' + q + '」，可以输入「经度,纬度」')
+  } catch (e) {
+    toast('搜索失败：' + (e && e.message ? e.message : '请稍后重试'))
+  } finally {
+    placeBusy.value = false
+  }
+}
+
+function pickNewPlace(r) {
+  newPlace.value = r
+  placeQuery.value = r.name
+  placeResults.value = []
 }
 
 async function create() {
@@ -248,8 +311,10 @@ async function create() {
       method: 'PATCH',
       body: { name, emoji: newEmoji.value },
     })
+    const flyTarget = newPlace.value
     closeCreate()
     await loadArchives()
+    store.pendingFly = flyTarget
     await enter(r.id)
   } catch (e) {
     toast('新建档案失败：' + e.message)

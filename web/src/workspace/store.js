@@ -23,6 +23,7 @@ export const store = reactive({
   toast: { text: '', show: false },
   dialog: null,
   keySettings: { open: false, msg: '' },
+  pendingFly: null,
 })
 
 let saveTimer = null
