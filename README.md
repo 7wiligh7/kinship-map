@@ -110,7 +110,34 @@ python -m backend.backup_db --out D:\backups
 
 ### 上公网时
 
-- 用 Caddy / Nginx 反向代理并启用 HTTPS，只把 8000 暴露给反代：
+公网访问不会把数据搬到云上：数据仍在运行后端的那台机器的 `family.db`（Docker 则是宿主机 `./data/family.db`）。详细步骤见 `docs/部署与验收.md`。
+
+- **没有公网 IP**：用 Cloudflare Tunnel（推荐，地址稳定、自带 HTTPS）：
+
+  ```yaml
+  # C:\Users\LAD\.cloudflared\config.yml
+  tunnel: <tunnel-uuid>
+  credentials-file: C:\Users\LAD\.cloudflared\<tunnel-uuid>.json
+  ingress:
+    - hostname: kin.example.com
+      service: http://127.0.0.1:8000
+    - service: http_status:404
+  ```
+
+  ```bat
+  start.bat --host 127.0.0.1
+  cloudflared tunnel run kinmap
+  ```
+
+- **临时给同学演示**：SSH 反向隧道，无需安装：
+
+  ```bat
+  ssh -T -R 80:127.0.0.1:8000 serveo.net
+  ```
+
+  输出的地址可以直接访问；SSH 断开即失效，地址会变。
+
+- **有公网 IP / 云服务器**：用 Caddy / Nginx 反向代理并启用 HTTPS，只把 8000 暴露给反代：
 
   ```caddyfile
   kin.example.com {
@@ -118,7 +145,7 @@ python -m backend.backup_db --out D:\backups
   }
   ```
 
-- 设 `KINSHIP_ALLOW_REGISTER=0` 关闭公开注册
+- 设 `KINSHIP_ALLOW_REGISTER=0` 关闭公开注册（先注册好家人账号）
 - 防火墙只开 80/443，不要直接映射 8000
 - SQLite 适合单机单进程；不要多个副本同时写同一个 `family.db`
 - 定期执行备份，并把备份文件放到另一块磁盘/另一台机器
