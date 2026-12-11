@@ -1,7 +1,7 @@
 {
   "name": "kinship-map",
   "private": true,
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "亲属关系地图 — Vue 3 + Vite 前端 + FastAPI 后端",
   "scripts": {
     "dev": "vite",

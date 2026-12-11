@@ -85,7 +85,7 @@
         <span class="account-name">{{ user ? user.username : '-' }}</span>
         <button type="button" class="account-logout" @click="$emit('logout')">退出</button>
       </div>
-      <span class="version">v1.10 · 构建 {{ build }}（地点/称谓模型 · 蛛网关系图 · 世代圈层 · 点节点加关系）</span>
+      <span class="version">v1.11 · 构建 {{ build }}（地点/称谓模型 · 蛛网关系图 · 世代圈层 · 点节点加关系）</span>
     </div>
   </div>
 </template>

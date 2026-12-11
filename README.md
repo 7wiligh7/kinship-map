@@ -115,9 +115,9 @@ python server.py backup --out D:\backups
 - **没有公网 IP**：用 Cloudflare Tunnel（推荐，地址稳定、自带 HTTPS）：
 
   ```yaml
-  # C:\Users\LAD\.cloudflared\config.yml
+  # C:\Users\<你的用户名>\.cloudflared\config.yml
   tunnel: <tunnel-uuid>
-  credentials-file: C:\Users\LAD\.cloudflared\<tunnel-uuid>.json
+  credentials-file: C:\Users\<你的用户名>\.cloudflared\<tunnel-uuid>.json
   ingress:
     - hostname: kin.example.com
       service: http://127.0.0.1:8000
