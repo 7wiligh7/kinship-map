@@ -19,7 +19,14 @@ family.db-shm
 data/
 backups/
 
-# Python
+# 前端依赖与构建产物
+node_modules/
+dist/
+
+# Java / Maven 构建产物
+target/
+
+# Python（仅测试脚本遗留）
 __pycache__/
 *.pyc
 

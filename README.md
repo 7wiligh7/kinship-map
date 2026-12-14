@@ -2,35 +2,95 @@
 
 在卫星地图上标注亲属的家，自动推算任意人对「我」的称呼。解决春节走亲戚「不知道怎么叫」的问题。
 
-纯前端界面：HTML + CSS + 原生 JavaScript + Leaflet，无框架、无前端构建；后端 FastAPI + SQLite 负责账号、数据存储与局域网共享。
+前端：Vue 3 + Vite + Leaflet；后端 Spring Boot（Java 21）+ SQLite 负责账号、数据存储与局域网共享。
 
 ## 快速开始
 
+需要 Node.js 20+、JDK 21、Maven 3.6+。项目分成 `frontend/`（Vue）和 `backend/`（Spring Boot）。
+
+在项目根目录：
+
 ```bash
-pip install -r requirements.txt
-python run_backend.py
-# 浏览器打开 http://localhost:8001   （局域网其他设备用 http://<本机IP>:8001）
+npm --prefix frontend install
+npm --prefix frontend run build        # Vue 前端 → frontend/dist
+mvn -f backend/pom.xml clean package   # Spring Boot：dist 打进 jar
+java -jar backend/target/kinship-map.jar
 ```
 
-Windows 也可以直接双击 `start.bat`（会使用本机的 Store 版 Python，不用管 PATH）。
+服务监听 **0.0.0.0:8000**，浏览器打开：
 
-后端同时提供网页和 API（同源、单端口）。数据库是项目根目录的 `family.db`（已加入 `.gitignore`，**含真实数据，不要提交**）；备份直接复制该文件。
+```
+http://localhost:8000
+http://<本机局域网IP>:8000     （其他设备）
+```
 
-测试另需：`pip install -r requirements-dev.txt`。
+> 注意用 `http://localhost:8000` 或 `http://127.0.0.1:8000` 访问。`0.0.0.0` 只是监听地址，不是能直接打开的地址。
+
+开发时也可以直接用 Maven 插件启动：
+
+```bash
+mvn -f backend/pom.xml spring-boot:run
+```
+
+没有全局 `mvn` 时，可以在 VS Code 的 Maven 面板里执行同样的目标。
+
+后端同时提供构建后的网页和 API（同源、单端口）。数据库是 `data/family.db`（已加入 `.gitignore`，**含真实数据，不要提交**）；备份用 `java -jar backend/target/kinship-map.jar backup` 或直接复制该文件。
+
+### 开发模式（改前端不用每次 build）
+
+```bash
+# 终端 1：Java 后端（8000）
+mvn -f backend/pom.xml spring-boot:run
+
+# 终端 2：Vite 开发服务器（自动把 /api 代理到 8000）
+npm --prefix frontend run dev
+# 打开 http://localhost:5173
+```
+
+改完前端后执行 `npm --prefix frontend run build`，再重新 `mvn -f backend/pom.xml clean package`，让 jar 里的静态页面更新。
+
+**前端架构**：`frontend/src`（Vue 3）负责全部界面——登录/注册、档案列表、地图工作区、侧栏、地点/关系弹窗、信息卡、搜索、关系图；`frontend/public/engines` 只保留与 DOM 无关的引擎（Leaflet 插件、称谓、地名搜索、瓦片缓存、几何校验）。
+
+### 启动器（VS Code，不用记命令）
+
+打开：
+
+```
+backend/src/main/java/com/kinship/Launcher.java
+```
+
+点 `main` 上方的 **Run**，会显示菜单：
+
+```
+=========== 亲属关系地图启动器 ===========
+ 1. 启动局域网服务（本机 + 局域网）
+ 2. 启动公网服务（显示公网访问地址）
+ 3. 停止公网隧道
+ 4. 停止全部服务
+ 0. 退出
+```
+
+- 选 `1`：启动 Java 后端，打印本机和局域网地址
+- 选 `2`：必要时先启动后端；先试 Cloudflare，被限流（429）时自动改用 Serveo。公网地址会自动打印成 `https://....trycloudflare.com` 或 `https://....serveousercontent.com`
+- 选 `3` / `4`：停止隧道 / 停止全部
+- 公网隧道需要 `D:\Tools\cloudflared\cloudflared.exe`（可用环境变量 `CLOUDFLARED` 改路径）
+
+启动器会把数据库固定到项目下的 `data/family.db`，不受 VS Code 当前目录影响。
 
 ## 部署（Web 服务）
 
 ### 方式一：本机 / 局域网
 
 ```bash
-python run_backend.py
+npm --prefix frontend install
+npm --prefix frontend run build
+mvn -f backend/pom.xml clean package
+java -jar backend/target/kinship-map.jar
 ```
 
-Windows 也可以直接双击 `start.bat`（会使用本机的 Store 版 Python）。
-
-- 本机：`http://127.0.0.1:8001`
-- 局域网其他设备：`http://<本机IP>:8001`
-- 首次启动自动创建 `family.db`；删掉它等于清空所有账号和数据
+- 本机：`http://127.0.0.1:8000`
+- 局域网其他设备：`http://<本机IP>:8000`
+- 首次启动自动创建 `data/family.db`；删掉它等于清空所有账号和数据
 
 ### 方式二：Docker
 
@@ -42,24 +102,30 @@ docker compose logs -f
 
 - 数据库在宿主机 `./data/family.db`，重建容器不丢
 - 停止：`docker compose down`
-- 默认端口 8001；想换端口改 `.env` 里的 `KINSHIP_PORT`
+- 默认端口 8000；想换端口改 `.env` 里的 `KINSHIP_PORT`
+- 容器以非 root 用户（UID 1001）运行。Linux 下如果 `data` 目录不可写：
+
+  ```bash
+  mkdir -p data
+  sudo chown -R 1001:1001 data
+  ```
 
 ### 环境变量
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `KINSHIP_DB` | `./family.db` | SQLite 文件路径 |
+| `KINSHIP_DB` | `./data/family.db` | SQLite 文件路径 |
 | `KINSHIP_ALLOW_REGISTER` | `1` | 是否允许注册；公开部署时可设 `0` |
 | `KINSHIP_SESSION_DAYS` | `30` | 登录有效期（天） |
-| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8001` | `run_backend.py` 的监听地址与端口 |
+| `KINSHIP_HOST` / `KINSHIP_PORT` | `0.0.0.0` / `8000` | Java 服务的监听地址与端口 |
 | `KINSHIP_CORS_ORIGINS` | 空 | 跨域白名单，逗号分隔；留空=只允许同源 |
 
 ### 演示账号（交作业 / 展示用）
 
 ```bash
-python -m backend.seed_demo
+java -jar backend/target/kinship-map.jar seed-demo
 # 默认：demo / demo1234，含 4 个地点、8 个人物、7 条关系
-python -m backend.seed_demo --username demo --password 你的密码 --name 演示家族
+java -jar backend/target/kinship-map.jar seed-demo --username demo --password 你的密码 --name 演示家族
 ```
 
 重复执行不会覆盖已有账号；演示数据是虚构人物，不含真实信息。公开演示前记得改掉默认密码。
@@ -67,26 +133,62 @@ python -m backend.seed_demo --username demo --password 你的密码 --name 演�
 ### 备份与恢复
 
 ```bash
-python -m backend.backup_db
-python -m backend.backup_db --out D:\backups
+java -jar backend/target/kinship-map.jar backup
+java -jar backend/target/kinship-map.jar backup --out D:\backups
 ```
 
-生成 `backups/family-YYYYmmdd-HHMMSS.db`，服务运行中也能安全备份。
+生成 `data/backups/family-YYYYmmdd-HHMMSS.db`，服务运行中也能安全备份。
 
-恢复：停服 → 用备份文件替换 `family.db` → 删除同目录 `family.db-wal` / `family.db-shm` → 再启动。
+恢复：停服 → 用备份文件替换 `data/family.db` → 删除同目录 `family.db-wal` / `family.db-shm` → 再启动。
 
 ### 上公网时
 
-- 用 Caddy / Nginx 反向代理并启用 HTTPS，只把 8001 暴露给反代：
+公网访问不会把数据搬到云上：数据仍在运行后端的那台机器的 `data/family.db`（Docker 则是宿主机 `./data/family.db`）。详细步骤见 `docs/部署与验收.md`。
+
+- **没有域名 / 临时给同学看**：Cloudflare Quick Tunnel（无需域名，自带 HTTPS，地址随机）：
+
+  ```bat
+  cloudflared tunnel --url http://127.0.0.1:8000
+  ```
+
+  终端会输出 `https://xxxx.trycloudflare.com`，进程运行期间有效，关闭即失效。
+
+- **有域名**（已托管到 Cloudflare）：命名隧道，地址固定：
+
+  ```yaml
+  # C:\Users\<你的用户名>\.cloudflared\config.yml
+  tunnel: <tunnel-uuid>
+  credentials-file: C:\Users\<你的用户名>\.cloudflared\<tunnel-uuid>.json
+  ingress:
+    - hostname: kin.example.com
+      service: http://127.0.0.1:8000
+    - service: http_status:404
+  ```
+
+  ```bat
+  set KINSHIP_HOST=127.0.0.1
+  java -jar backend\target\kinship-map.jar
+  cloudflared tunnel run kinmap
+  ```
+
+- **完全不想装东西**：SSH 反向隧道：
+
+  ```bat
+  ssh -T -R 80:127.0.0.1:8000 serveo.net
+  ```
+
+  输出的地址可以直接访问；SSH 断开即失效，地址会变。
+
+- **有公网 IP / 云服务器**：用 Caddy / Nginx 反向代理并启用 HTTPS，只把 8000 暴露给反代：
 
   ```caddyfile
   kin.example.com {
-      reverse_proxy 127.0.0.1:8001
+      reverse_proxy 127.0.0.1:8000
   }
   ```
 
-- 设 `KINSHIP_ALLOW_REGISTER=0` 关闭公开注册
-- 防火墙只开 80/443，不要直接映射 8001
+- 设 `KINSHIP_ALLOW_REGISTER=0` 关闭公开注册（先注册好家人账号）
+- 防火墙只开 80/443，不要直接映射 8000
 - SQLite 适合单机单进程；不要多个副本同时写同一个 `family.db`
 - 定期执行备份，并把备份文件放到另一块磁盘/另一台机器
 
@@ -105,7 +207,7 @@ python -m backend.backup_db --out D:\backups
 8. **搜索**：底部搜索框，支持姓名 / 推算称谓 / **俗称** / 手填称谓（搜「太爷爷」能找到两位曾祖辈）
 9. **数据管理**：导出 JSON 文件备份；导入 JSON 恢复（覆盖前会确认）；「清除所有数据」把当前档案里添加的**区域、地点、称谓条目、人物关系与「我」的起点**全部清空（本机 key 与离线瓦片缓存保留），清空前建议先导出备份
 
-**多设备/多人共享**：数据存在服务器的 SQLite（`family.db`）里，同一个账号在局域网任意设备登录都看到同一份数据。给别人看/改有两种方式：① 生成**分享码**（只读或可编辑）；② 导出 JSON 发文件、对方导入。备份直接复制 `family.db`（建议停服后复制）。
+**多设备/多人共享**：数据存在服务器的 SQLite（`data/family.db`）里，同一个账号在局域网任意设备登录都看到同一份数据。给别人看/改有两种方式：① 生成**分享码**（只读或可编辑）；② 导出 JSON 发文件、对方导入。备份直接复制 `data/family.db`（建议停服后复制）。
 
 首次打开自带演示数据（横幅提示），点「清空，开始记录自己的数据」即可开始自己的家族。
 
@@ -192,64 +294,100 @@ python -m backend.backup_db --out D:\backups
 ### 与 relationship.js 的对比和接入
 
 - **定位不同**：本项目 `kinship.js` 以「自己家族的人物关系图」为输入，从「我」出发 BFS 推算，称谓受家族里实际性别/排行/名字影响；[mumuy/relationship](https://github.com/mumuy/relationship) 以「A 的 B 的 C」关系链为输入，是通用称谓词典/计算器，不存人物、不画关系图。
-- **主换算引擎**：`vendor/relationship/relationship.min.js`（v1.2.9，MIT）负责多跳称谓换算；本项目负责沿人物关系图 BFS 找出「我 → 对方」的完整关系链，并把 relationship.js 的口语/排行词（爸爸、叔叔、姑妈、堂哥、伯公、姑奶奶）经 `CANON` 映射回本项目正名（父亲、叔父、姑姑、堂兄弟、伯祖、姑祖母）。
+- **主换算引擎**：`frontend/public/engines/vendor/relationship/relationship.min.js`（v1.2.9，MIT）负责多跳称谓换算；本项目负责沿人物关系图 BFS 找出「我 → 对方」的完整关系链，并把 relationship.js 的口语/排行词（爸爸、叔叔、姑妈、堂哥、伯公、姑奶奶）经 `CANON` 映射回本项目正名（父亲、叔父、姑姑、堂兄弟、伯祖、姑祖母）。
 - **本地规则只做三件事**：① 第一跳直接关系用用户明确选择的类型，不换算；② relationship.js 的候选集里如果有本地正名，优先本地家族叫法；③ relationship.js 不认识的词（如「表亲」）或会截断的链，回退本地路径称谓。多候选用 `/` 合并（堂伯/堂叔、伯父/叔父），哥哥/弟弟、姐姐/妹妹成对时合并为兄弟/姐妹。
 - **截断保护**：relationship.js 对少数链会截断（如「孙子的堂兄弟」只给「孙子」），`kinship-external.js` 对比「完整链」和「去掉最后一个词的前缀链」：两条相同且最后一个词本身不等价时判为截断，保留原路径。
 - **效果**：`哥哥的哥哥` → 哥哥、`父亲的堂兄弟` → 堂伯/堂叔、`堂兄弟的儿子` → 堂侄、`父亲的儿子的儿子` → 侄子；`孙子的堂兄弟` 仍显示路径，不会被错误截断。
-- **授权**：relationship.js 为 MIT，许可证见 `vendor/relationship/LICENSE`。
+- **授权**：relationship.js 为 MIT，许可证见 `frontend/public/engines/vendor/relationship/LICENSE`。
 
-测试：`node tests/kinship.test.js`（引擎 209 条断言）、`node tests/kinship-external.test.js`（relationship.js 主换算：词表对齐、直接关系、候选合并、截断保护、互称 67 条断言）、`node tests/region.test.js`（区域几何校验 20 条断言）、`node tests/geocode.test.js`（地名搜索合并/纠偏 40 条断言）、`node tests/tile.test.js`（瓦片层选项 17 条断言）、`node tests/secrets.test.js`（防止 key 被提交）、`node tests/actions.test.js`（事件委托一致性：无内联 handler、data-act 全覆盖 49 条断言）、`node tests/search.test.js`（搜索源配置与版本同步 40 条断言）、`node tests/searchflow.test.js`（搜索流程行为：分源超时/慢源征询/体检排序 8 条断言）、`node tests/places.test.js`（地点/称谓模型、起点固定第一人、旧数据迁移、合写称谓拆分 64 条断言）、`node tests/graphlayout.test.js`（族谱式关系图布局回归：先归一化再归类，含分世/夫妻相邻/父母下垂线/旁系绕行/关系字避让/同辈排行排序/地点分组大框/去兄弟姐妹横杆/按屏幕宽度换行 309 条断言）、`node tests/graphradial.test.js`（世代蛛网布局：圈层 = 辈分（一世最高）、父母在上/配偶在右/子女在下/兄弟姐妹在左、同圈不叠框、关系字不压框、缩放锚点数学、同址挂靠写真实关系、异地直系挂靠只影响布局、页面接线 2235 条断言），合计 3061 条断言。
+测试：`frontend/tests/` 下 12 个 Node 脚本，覆盖称谓引擎（kinship）、relationship.js 接入、区域几何、地名搜索、瓦片选项、密钥防提交、Vue 接线、搜索源配置、搜索流程、地点/称谓模型、关系图布局与世代蛛网布局。逐个运行：`node frontend/tests/<name>.test.js`。
 
-后端 API 测试：`python -m backend.test_api`（注册/登录/档案读写/version 乐观锁/分享码/只读权限/跨档案 id 隔离/导出）。运维测试：`python -m backend.test_ops`（演示数据/健康检查/安全响应头/注册开关/在线备份）。都用临时数据库，不会碰 `family.db`。
+后端测试：`mvn -f backend/pom.xml test`（JUnit 黑盒测试：注册/登录/退出、档案读写、version 乐观锁、分享码、只读权限、跨档案隔离、bcrypt 与已有哈希兼容）。使用临时数据库，不会碰 `data/family.db`。
 
 ## 协作约定（多人维护同一仓库）
 
-- **不要轻易迭代版本**：版本号不为每次小改动递增。`BUILD`/`?v=`/页脚只在**一个大版本完成**时才更新一次。
+- **不要轻易迭代版本**：版本号不为每次小改动递增。`BUILD`/页脚只在**一个大版本完成**时才更新一次。
 - **大版本 + 小分支**：一个大版本下，各人在自己的小分支/工作区里协作调试；小修小补不单独升版本。
 - **功能做完合并为一个提交**：一个功能/大版本调试完成后，把这段的零散提交合并成**一个大版本提交**再并入主分支，不留一串碎片提交。历史里被舍弃功能的中间提交也一并合并掉，只保留最终代码状态。
-- **构建号只有一处真值**：`config.js` 的 `BUILD`。一个大版本收尾时同步 `index.html` 里**所有** `script`/`link` 的 `?v=` 参数与页脚文案（未改动的文件保持旧指纹，例如 `geocode.js`）。
-- **合并冲突多半是版本号**：双方都改了 `BUILD`/`?v=`/页脚文案。解法是取**更高的那个**版本号，页脚把双方本次特性都写进去，别丢掉对方的功能描述。
+- **构建号只有一处真值**：`frontend/public/engines/config.js` 的 `BUILD`。一个大版本收尾时同步页脚文案；静态资源指纹由 Vite 自动哈希，不再手写 `?v=`。
+- **合并冲突多半是版本号**：双方都改了 `BUILD`/页脚文案。解法是取**更高的那个**版本号，页脚把双方本次特性都写进去，别丢掉对方的功能描述。
 - 提交信息用 UTF-8（无 BOM）文件 + `git commit -F <文件>`，避免中文在部分终端下乱码。
-- 改完必跑全量测试（`tests/` 下 12 个脚本），其中 `tests/search.test.js` 会校验 `?v=` 与 `BUILD` 是否一致——这是最容易出错的地方。
+- 改完必跑全量测试（`frontend/tests/` 下 12 个 JS 脚本 + `mvn -f backend/pom.xml test`）；`frontend/tests/search.test.js` 会校验页脚构建号来源与 Vue 入口。
 
 ## 隐私
 
-- 数据存在服务器 `family.db`（SQLite）；账号密码用 bcrypt 哈希，登录令牌 30 天有效
+- 数据存在服务器 `data/family.db`（SQLite）；账号密码用 bcrypt 哈希，登录令牌 30 天有效
+- 鉴权由 Spring Security 过滤器链负责（Bearer token，无状态，关闭 CSRF）
+- 登录 token 在数据库里只存 SHA-256 摘要，不存明文
+- 单个请求体上限 10MB
 - 服务器用 HTTP（局域网），不要直接暴露到公网；公网使用请自行加 HTTPS/反向代理
-- 导出或备份的 JSON / `family.db` 请自行保管
+- 导出或备份的 JSON / `data/family.db` 请自行保管
 - 演示数据使用非私人坐标；真实坐标只存在服务器数据库与导出文件中
-- **API key 不要写进 `config.js`**（它是仓库文件，会随仓库公开）。在应用内点地名搜索框旁的「⚙」填写，只存本浏览器 localStorage；`config.js` 里的 `AMAP_KEY` / `TIANDITU_KEY` 应保持空字符串
+- **API key 不要写进 `frontend/public/engines/config.js`**（它是仓库文件，会随仓库公开）。在应用内点地名搜索框旁的「⚙」填写，只存本浏览器 localStorage；`frontend/public/engines/config.js` 里的 `AMAP_KEY` / `TIANDITU_KEY` 应保持空字符串
 
 ## 目录
 
 ```
-index.html      页面骨架
-style.css       样式
-app.js          应用逻辑（地图/数据层/称谓接入/关系图/搜索/事件委托分发）
-places.js       地点/人物数据模型（地点是标注主体、称谓条目挂在地点下、旧格式迁移，纯函数可测）
-graphlayout.js  关系图布局（世代蛛网布局 + 族谱布局；先归一化关系方向/类型，再按辈分分圈（BFS 只定角度）/圈内避让/关系字避让，纯函数可测）
-geocode.js      地名搜索纯函数（坐标解析/GCJ-02↔WGS-84/BD-09 纠偏/多源结果合并，独立可用）
-kinship.js      称谓推算引擎（独立可用；含按称谓反推关系边的反向建网与排行解析）
-kinship-external.js  称谓主换算适配（BFS 找链后交给 relationship.js，本地只做候选集内正名/直接关系/未知词兜底）
-tilecache.js    瓦片落盘缓存 IndexedDB（独立模块，只依赖 config.js）
-config.js       配置（构建号/中心点/缩放/瓦片源/搜索源与 key/演示开关）
-backend/        后端（FastAPI + SQLite）
-  config.py       环境变量开关（注册/会话/跨域）
-  db.py           数据层：建表/读写/version/旧库升级
-  auth.py         bcrypt 密码 + 随机 token
-  main.py         路由 + 静态托管 + 安全响应头
-  seed_demo.py    创建演示账号
-  backup_db.py    在线备份
-  test_api.py     API 测试
-  test_ops.py     运维脚本测试
-run_backend.py  启动后端（同时提供网页和 API）
-start.bat       Windows 一键启动
-requirements.txt / requirements-dev.txt  依赖
-Dockerfile / docker-compose.yml          容器部署
-.env.example    环境变量示例
-vendor/leaflet/ Leaflet 1.9.4（本地化，不依赖 CDN）
-vendor/relationship/ relationship.js v1.2.9（MIT，多跳称谓主换算词典，本地化）
-tests/          引擎测试
+frontend/                 Vue 前端（npm 项目）
+  index.html              Vite 入口：挂载 Vue 根节点 + 加载引擎脚本
+  vite.config.mjs         Vite 配置（/api 代理到 8000）
+  package.json            Vue / Vite 依赖与 scripts
+  src/
+    main.js               createApp 入口
+    App.vue               登录、注册、档案列表、新建/删除、分享码兑换
+    api.js                token 与 /api 请求封装
+    style.css             全局样式（Vue 外壳与地图工作区共用）
+    workspace/
+      Workspace.vue       地图工作区：地图 + 侧栏 + 弹窗 + 信息卡 + 关系图
+      store.js            档案数据、自动保存、演示数据、导入导出、对话框
+      map.js              Leaflet 地图、瓦片缓存、区域硬墙、绘制、离线包
+      graph.js            关系图渲染、拖动/缩放/惯性/悬停高亮
+    components/
+      Sidebar.vue / SearchPanel.vue / PlaceSearch.vue
+      PlaceDialog.vue / RelationDialog.vue / InfoCard.vue
+      GraphPanel.vue / KeySettings.vue / OfflineDialog.vue
+      DialogHost.vue / Toast.vue / ShareDialog.vue
+  public/engines/          地图/称谓/搜索引擎（经典脚本，Vue 通过全局对象调用）
+    config.js             构建号/地图/瓦片/搜索源配置
+    places.js             地点/人物数据模型
+    graphlayout.js        关系图布局
+    geocode.js            地名搜索纯函数
+    kinship.js            称谓推算引擎
+    kinship-external.js   称谓主换算适配
+    tilecache.js          瓦片落盘缓存
+    engine.js             几何与区域合规校验
+    geo.js                地名搜索引擎（多源并行/体检/key）
+    vendor/               Leaflet 1.9.4 / relationship.js 1.2.9（本地化）
+  tests/                  Node 引擎与接线测试
+  dist/                   `npm run build` 的产物（gitignore）
+backend/                  Spring Boot 后端（Maven 项目）
+  pom.xml                 Maven 配置（Spring Boot 3.5、Spring Security、SQLite JDBC、JUnit）
+  src/main/java/com/kinship/
+    KinshipApplication.java  启动入口 + seed-demo / backup 子命令
+    AppConfig.java           环境变量配置
+    Db.java                  SQLite 建表/读写/version 乐观锁
+    Auth.java                bcrypt 密码 + 会话查询 + 当前用户
+    SecurityConfig.java      Spring Security 过滤器链（无状态 Bearer 认证）
+    TokenAuthFilter.java     把 Bearer token 转成 SecurityContext 认证
+    AuthController.java      注册/登录/退出/me
+    ArchiveController.java   档案列表/读取/保存/改名/删除/导出
+    ShareController.java     分享码/成员
+    HealthController.java    /api/health
+    SecurityFilter.java      安全响应头 + 敏感路径拦截
+    WebConfig.java           CORS
+    ApiErrorHandler.java     统一 {"detail": ...} 错误结构
+    Cli.java                 演示账号 / 在线备份
+  src/main/resources/
+    application.properties   端口、静态资源、日志
+    demo.json                演示数据
+  src/test/java/com/kinship/
+    BackendApiTest.java      JUnit 黑盒测试（临时数据库）
+  target/                 Maven 构建产物（gitignore）
+data/                     运行时数据 family.db（gitignore）
+docs/                     部署与验收等文档
+Dockerfile / docker-compose.yml          多阶段容器部署（Node 前端 + Maven 后端 + JRE 运行）
+.env.example              环境变量示例
+README.md
 ```
 
 ## 地名搜索（国内可用性）
@@ -294,12 +432,12 @@ tests/          引擎测试
 个人免费注册二选一即可：
 
 - **高德**（推荐，村/镇 POI 覆盖最好）：https://console.amap.com 注册 → 创建应用 →
-  添加 Key → 服务平台选「**Web服务**」。key 可以填进 `config.js` 的 `GEOCODE.AMAP_KEY`，
+  添加 Key → 服务平台选「**Web服务**」。key 可以填进 `frontend/public/engines/config.js` 的 `GEOCODE.AMAP_KEY`，
   也可以不改代码——直接点侧栏搜索框旁的「**⚙**」粘贴保存（存本浏览器 localStorage，
   优先于 config.js，并有「保存并测试」验证 key 是否有效）。
   高德返回 GCJ-02 坐标，会自动纠偏成 WGS-84 与底图对齐，无需手动处理。
 - **天地图**（国家官方服务）：https://console.tianditu.gov.cn 注册 → 创建应用 →
-  类型选「**浏览器端**」→ 把 tk 填到 `config.js` 的 `GEOCODE.TIANDITU_KEY`。
+  类型选「**浏览器端**」→ 把 tk 填到 `frontend/public/engines/config.js` 的 `GEOCODE.TIANDITU_KEY`。
   直接返回 WGS-84，免纠偏。
 
 搜索行为（v2.3 起）：
@@ -329,7 +467,7 @@ v1.8 行为：
 
 ## 地图加载优化
 
-底图请求是首屏最慢的一环（Esri 服务器在境外，单片 0.5~2 秒，一屏约 20 片）。现在的优化，都在 `config.js` 的 `TILE` 里可调：
+底图请求是首屏最慢的一环（Esri 服务器在境外，单片 0.5~2 秒，一屏约 20 片）。现在的优化，都在 `frontend/public/engines/config.js` 的 `TILE` 里可调：
 
 | 优化 | 做法 | 配置项 |
 |---|---|---|

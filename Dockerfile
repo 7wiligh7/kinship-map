@@ -1,23 +1,51 @@
-# 亲属关系地图 — 生产镜像（FastAPI + SQLite + 静态前端）
-FROM python:3.13-slim
+# 第一阶段：构建 Vue 前端（frontend/dist）
+FROM node:24-alpine AS frontend
+WORKDIR /app/frontend
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    KINSHIP_DB=/app/data/family.db \
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/index.html frontend/vite.config.mjs ./
+COPY frontend/src ./src
+COPY frontend/public ./public
+RUN npm run build
+
+# 第二阶段：Spring Boot 后端，把 dist 打进 jar 的 static/
+FROM maven:3.9-eclipse-temurin-21 AS backend
+WORKDIR /app/backend
+
+COPY backend/pom.xml ./
+RUN mvn -B -q dependency:go-offline
+
+COPY backend/src ./src
+COPY --from=frontend /app/frontend/dist /app/frontend/dist
+RUN mvn -B -DskipTests package
+
+# 第三阶段：只带 JRE 的运行镜像
+FROM eclipse-temurin:21-jre
+
+ENV KINSHIP_DB=/app/data/family.db \
     KINSHIP_HOST=0.0.0.0 \
-    KINSHIP_PORT=8001
+    KINSHIP_PORT=8000
 
 WORKDIR /app
 
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# curl 供 HEALTHCHECK；创建非 root 用户并让 /app 可写
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 1001 kinmap \
+    && useradd --system --uid 1001 --gid kinmap --home-dir /app --no-create-home kinmap \
+    && mkdir -p /app/data
 
-COPY . .
-RUN mkdir -p /app/data
+COPY --from=backend /app/backend/target/kinship-map.jar ./kinship-map.jar
+RUN chown -R kinmap:kinmap /app
 
-EXPOSE 8001
+USER kinmap
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/api/health', timeout=3)"
+EXPOSE 8000
 
-CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8001"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/api/health >/dev/null || exit 1
+
+CMD ["java", "-jar", "kinship-map.jar"]

@@ -1,4 +1,0 @@
-# 运行依赖（Python 3.13）
-fastapi==0.166.0
-uvicorn==0.56.0
-bcrypt==5.0.0
