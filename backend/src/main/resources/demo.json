@@ -1,0 +1,38 @@
+{
+  "version": 0,
+  "activeRegionId": "r_demo",
+  "regionsCleared": false,
+  "titlesSplit": 0,
+  "regions": [
+    {
+      "id": "r_demo",
+      "name": "演示区域",
+      "polygon": [[30.9988, 110.9988], [30.9988, 111.0022], [31.0022, 111.0022], [31.0022, 110.9988]]
+    }
+  ],
+  "places": [
+    {"id": "pl_grand", "name": "爷爷奶奶家", "note": "", "lat": 31.0016, "lng": 111.0004, "regionId": "r_demo"},
+    {"id": "pl_home", "name": "我家", "note": "", "lat": 31.0003, "lng": 111.0002, "regionId": "r_demo"},
+    {"id": "pl_uncle", "name": "伯父家", "note": "", "lat": 31.0010, "lng": 110.9996, "regionId": "r_demo"},
+    {"id": "pl_yi", "name": "小姨家", "note": "", "lat": 30.9995, "lng": 111.0015, "regionId": "r_demo"}
+  ],
+  "persons": [
+    {"id": "__self__", "name": "我", "gender": "", "age": null, "titles": [], "placeId": null, "isEgo": true},
+    {"id": "d_gf", "name": "爷爷", "gender": "m", "age": 78, "titles": [], "placeId": "pl_grand"},
+    {"id": "d_gm", "name": "奶奶", "gender": "f", "age": 76, "titles": [], "placeId": "pl_grand"},
+    {"id": "d_fa", "name": "爸", "gender": "m", "age": 50, "titles": [], "placeId": "pl_home"},
+    {"id": "d_mo", "name": "妈", "gender": "f", "age": 48, "titles": [], "placeId": "pl_home"},
+    {"id": "d_bo", "name": "伯父", "gender": "m", "age": 52, "titles": [], "placeId": "pl_uncle"},
+    {"id": "d_co", "name": "堂哥", "gender": "m", "age": 27, "titles": [], "placeId": "pl_uncle"},
+    {"id": "d_yi", "name": "小姨", "gender": "f", "age": 43, "titles": [], "placeId": "pl_yi"}
+  ],
+  "relations": [
+    {"from": "d_gf", "to": "d_fa", "type": "父亲"},
+    {"from": "d_gm", "to": "d_fa", "type": "母亲"},
+    {"from": "d_fa", "to": "__self__", "type": "父亲"},
+    {"from": "d_mo", "to": "__self__", "type": "母亲"},
+    {"from": "d_bo", "to": "d_fa", "type": "哥哥"},
+    {"from": "d_co", "to": "d_bo", "type": "儿子"},
+    {"from": "d_yi", "to": "d_mo", "type": "妹妹"}
+  ]
+}

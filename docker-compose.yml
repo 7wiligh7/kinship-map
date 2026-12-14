@@ -1,13 +1,14 @@
 services:
   kinmap:
     build: .
-    image: kinship-map:1.10
+    image: kinship-map:1.11
     container_name: kinmap
     ports:
-      # 宿主机端口:容器端口（容器内固定 8001）
-      - "${KINSHIP_PORT:-8001}:8001"
+      # 宿主机端口:容器端口（容器内固定 8000）
+      - "${KINSHIP_PORT:-8000}:8000"
     volumes:
       # 数据库落在宿主机 ./data，重建容器不丢数据
+      # Linux 若权限不足：mkdir -p data && sudo chown -R 1001:1001 data
       - ./data:/app/data
     environment:
       KINSHIP_DB: /app/data/family.db

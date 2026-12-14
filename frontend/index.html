@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="在卫星地图上记录家人位置、推算亲属称谓、查看人物关系图。局域网多账号使用，数据共享、可读可编辑分享。">
+    <meta name="theme-color" content="#2b6cb0">
+    <title>亲属关系地图</title>
+    <link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🗺️</text></svg>">
+    <link rel="stylesheet" href="/engines/vendor/leaflet/leaflet.css" />
+
+    <!-- 瓦片源预连接：提前完成 DNS + TLS，首屏少等 100~300ms -->
+    <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin />
+    <link rel="dns-prefetch" href="https://server.arcgisonline.com" />
+    <!-- defer：不阻塞首屏渲染；defer 保持相对顺序，Leaflet 仍先于业务脚本执行 -->
+    <script defer src="/engines/vendor/leaflet/leaflet.js"></script>
+</head>
+<body>
+    <div id="app"></div>
+
+    <!-- 地图/称谓/搜索/瓦片引擎（public/engines，Vue 通过全局对象调用） -->
+    <script defer src="/engines/config.js"></script>
+    <script defer src="/engines/geocode.js"></script>
+    <script defer src="/engines/vendor/relationship/relationship.min.js"></script>
+    <script defer src="/engines/kinship.js"></script>
+    <script defer src="/engines/kinship-external.js"></script>
+    <script defer src="/engines/tilecache.js"></script>
+    <script defer src="/engines/places.js"></script>
+    <script defer src="/engines/graphlayout.js"></script>
+    <script defer src="/engines/engine.js"></script>
+    <script defer src="/engines/geo.js"></script>
+    <!-- Vue 3 入口（Vite 构建） -->
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
